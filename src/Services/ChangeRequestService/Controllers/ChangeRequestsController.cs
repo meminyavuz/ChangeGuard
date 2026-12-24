@@ -2,15 +2,20 @@ using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using ChangeGuard.ChangeRequestService.Domain;
+using ChangeGuard.ChangeRequestService.Infrastructure.Catalog;
 using ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ChangeGuard.ChangeRequestService.Controllers;
 
 public record SaveChangeRequestRequest(
     [Required, StringLength(ChangeRequest.TitleMaxLength)] string Title,
     [Required, StringLength(ChangeRequest.ReasonMaxLength)] string Reason);
+
+public record ChangeRequestAssetResponse(Guid Id, string Name, string Type);
 
 public record ChangeRequestResponse(
     Guid Id,
@@ -20,11 +25,17 @@ public record ChangeRequestResponse(
     string OwnerEmail,
     ChangeRequestStatus Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<ChangeRequestAssetResponse> Assets)
 {
     public static readonly Expression<Func<ChangeRequest, ChangeRequestResponse>> FromEntity = r =>
         new ChangeRequestResponse(
-            r.Id, r.Title, r.Reason, r.OwnerId, r.OwnerEmail, r.Status, r.CreatedAt, r.UpdatedAt);
+            r.Id, r.Title, r.Reason, r.OwnerId, r.OwnerEmail, r.Status, r.CreatedAt, r.UpdatedAt,
+            r.Assets
+                .OrderBy(a => a.Name)
+                .ThenBy(a => a.AssetId)
+                .Select(a => new ChangeRequestAssetResponse(a.AssetId, a.Name, a.Type))
+                .ToList());
 }
 
 public record ChangeRequestPageResponse(
@@ -32,7 +43,10 @@ public record ChangeRequestPageResponse(
 
 [ApiController]
 [Route("api/change-requests")]
-public class ChangeRequestsController(ChangeRequestDbContext db) : ControllerBase
+public class ChangeRequestsController(
+    ChangeRequestDbContext db,
+    CatalogClient catalog,
+    ILogger<ChangeRequestsController> logger) : ControllerBase
 {
     private Guid UserId => Guid.Parse(User.FindFirstValue("sub")!);
 
@@ -96,4 +110,71 @@ public class ChangeRequestsController(ChangeRequestDbContext db) : ControllerBas
 
         return NoContent();
     }
+
+    [HttpPut("{id:guid}/assets/{assetId:guid}")]
+    public async Task<IActionResult> AddAsset(Guid id, Guid assetId, CancellationToken cancellationToken)
+    {
+        var changeRequest = await FindWithAssets(id);
+        if (changeRequest is null)
+        {
+            return NotFound();
+        }
+
+        if (changeRequest.HasAsset(assetId))
+        {
+            return NoContent();
+        }
+
+        CatalogAsset? asset;
+        try
+        {
+            var accessToken = await HttpContext.GetTokenAsync("access_token");
+            asset = await catalog.FindAssetAsync(assetId, accessToken!, cancellationToken);
+        }
+        catch (CatalogUnavailableException ex)
+        {
+            logger.LogWarning(ex, "Could not look up asset {AssetId} in the Catalog Service.", assetId);
+            return Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                detail: "The Catalog Service is not available. Try again later.");
+        }
+
+        if (asset is null)
+        {
+            return NotFound();
+        }
+
+        changeRequest.AddAsset(assetId, asset.Name, asset.Type);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation
+        })
+        {
+            // A simultaneous request added the same asset first; the result is the same.
+        }
+
+        return NoContent();
+    }
+
+    [HttpDelete("{id:guid}/assets/{assetId:guid}")]
+    public async Task<IActionResult> RemoveAsset(Guid id, Guid assetId)
+    {
+        var changeRequest = await FindWithAssets(id);
+        if (changeRequest is null)
+        {
+            return NotFound();
+        }
+
+        changeRequest.RemoveAsset(assetId);
+        await db.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    private Task<ChangeRequest?> FindWithAssets(Guid id) =>
+        Visible.Include(r => r.Assets).SingleOrDefaultAsync(r => r.Id == id);
 }

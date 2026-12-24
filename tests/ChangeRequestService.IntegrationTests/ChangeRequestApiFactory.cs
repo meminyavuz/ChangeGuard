@@ -22,14 +22,21 @@ public class ChangeRequestApiFactory : WebApplicationFactory<Program>, IAsyncLif
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
     private readonly RsaSecurityKey _identityKey = new(RSA.Create(2048)) { KeyId = "identity-key" };
 
+    public FakeCatalog Catalog { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder
             .UseEnvironment("Testing")
             .UseSetting("ConnectionStrings:ChangeRequestDb", _postgres.GetConnectionString())
             .UseSetting("Jwt:MetadataAddress", $"{IdentityUrl}/.well-known/openid-configuration")
-            .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(
-                JwtBearerDefaults.AuthenticationScheme,
-                options => options.BackchannelHttpHandler = new FakeIdentity(_identityKey)));
+            .UseSetting("Catalog:BaseUrl", "https://catalog.test")
+            .ConfigureTestServices(services =>
+            {
+                services.Configure<JwtBearerOptions>(
+                    JwtBearerDefaults.AuthenticationScheme,
+                    options => options.BackchannelHttpHandler = new FakeIdentity(_identityKey));
+                services.AddHttpClient("CatalogClient").ConfigurePrimaryHttpMessageHandler(() => Catalog);
+            });
 
     public HttpClient CreateClientAs(string email, string role = "User")
     {

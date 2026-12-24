@@ -55,6 +55,7 @@ dotnet ef database update --project src/Services/ChangeRequestService
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - Değişiklik talepleri `/api/change-requests` altında. Sahibin kimliği ve e-postası token'dan alınıp saklanır. Taslağı yalnızca sahibi görür ve düzenler; Admin dahil başkasına 404 döner.
+- Taslağa varlık: `PUT` / `DELETE /api/change-requests/{id}/assets/{varlıkId}`. Eklerken Catalog'a (`Catalog:BaseUrl`) kullanıcının token'ıyla sorulur; varlığın adı ve türü kopyalanıp saklanır. Catalog 5 saniyede cevap vermezse veya hata dönerse 503.
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner.
 - Roller `Admin` ve `User`, migration ile eklenir. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
@@ -73,8 +74,8 @@ Adım 1-11 tamam, son özellik commit'i `6b4fdfa`: health check, PostgreSQL, Ide
 
 Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 13 (token doğrulama), Adım 14 (varlıklar), Adım 15 (bağımlılıklar ve varlık silme).
 
-ChangeRequest: Adım 16 (iskelet, veritabanı, `/health`, token doğrulama) ve Adım 17 (taslak açma, düzenleme, listeleme) tamam. Toplam 77 test geçiyor.
+ChangeRequest: Adım 16 (iskelet, veritabanı, `/health`, token doğrulama), Adım 17 (taslak açma, düzenleme, listeleme) ve Adım 18 (taslağa varlık ekleme) tamam. Toplam 83 test geçiyor.
 
-**Sıradaki: Adım 18, taslağa varlık ekleme.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
+**Sıradaki: Adım 19, gönderme ve iptal.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.

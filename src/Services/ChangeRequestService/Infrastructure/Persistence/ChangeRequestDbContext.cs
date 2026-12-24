@@ -17,6 +17,16 @@ public class ChangeRequestDbContext(DbContextOptions<ChangeRequestDbContext> opt
             request.Property(r => r.OwnerEmail).HasMaxLength(256);
             request.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
             request.HasIndex(r => new { r.OwnerId, r.CreatedAt });
+            request.HasMany(r => r.Assets).WithOne().HasForeignKey(a => a.ChangeRequestId);
+        });
+
+        builder.Entity<ChangeRequestAsset>(asset =>
+        {
+            asset.ToTable("ChangeRequestAssets");
+            asset.HasKey(a => new { a.ChangeRequestId, a.AssetId });
+            asset.Property(a => a.AssetId).ValueGeneratedNever();
+            asset.Property(a => a.Name).HasMaxLength(200);
+            asset.Property(a => a.Type).HasMaxLength(20);
         });
     }
 }

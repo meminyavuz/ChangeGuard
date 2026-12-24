@@ -62,6 +62,43 @@ namespace ChangeGuard.ChangeRequestService.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ChangeRequests");
                 });
+
+            modelBuilder.Entity("ChangeGuard.ChangeRequestService.Domain.ChangeRequestAsset", b =>
+                {
+                    b.Property<Guid>("ChangeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("ChangeRequestId", "AssetId");
+
+                    b.ToTable("ChangeRequestAssets", (string)null);
+                });
+
+            modelBuilder.Entity("ChangeGuard.ChangeRequestService.Domain.ChangeRequestAsset", b =>
+                {
+                    b.HasOne("ChangeGuard.ChangeRequestService.Domain.ChangeRequest", null)
+                        .WithMany("Assets")
+                        .HasForeignKey("ChangeRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChangeGuard.ChangeRequestService.Domain.ChangeRequest", b =>
+                {
+                    b.Navigation("Assets");
+                });
 #pragma warning restore 612, 618
         }
     }
