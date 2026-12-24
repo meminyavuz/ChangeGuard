@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# passwords for the containers, written by scripts/setup-databases.ps1
+.secrets/

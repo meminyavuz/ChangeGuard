@@ -32,7 +32,9 @@ Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek gel
 Repo kökünden çalıştır. Docker Desktop açık olmalı.
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --wait                                 # veritabanı, RabbitMQ ve posta kutusu; servisler dotnet run ile
+docker compose --profile apps up -d --build --wait         # hepsi ve bütün servisler, http://localhost:5250
+docker compose --profile apps stop                         # hepsini durdurur, veriler kalır
 powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1   # ilk kurulumda ve her yeni migration sonrasında, servisler kapalıyken
 dotnet build
 dotnet test
@@ -70,6 +72,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Gateway (`src/Services/ApiGateway`, YARP): yollar `appsettings.json` içindeki `ReverseProxy:Routes`, servis adresleri `ReverseProxy:Clusters` altında. Yeni bir endpoint yolu eklenince buraya da eklenmelidir, yoksa dışarıdan 404 döner. `/.well-known` bilerek yönlendirilmez, servisler onu doğrudan Identity'den alır. Veritabanı ve gizli ayarı yoktur.
 - İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
 - Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
+- Kapsayıcılar: bütün servisler tek `Dockerfile` ile paketlenir (`SERVICE` argümanı), `apps` profiliyle açılır ve dışarıya yalnızca gateway açıktır. Yalnızca yerel kullanım içindir: servisler birbirine şifresiz bağlandığı için `Development` ortamında çalışır. Bağlantı bilgilerini `scripts/setup-databases.ps1`, Git'e girmeyen `.secrets/` klasörüne yazar; Identity'nin anahtarı user-secrets'tan salt okunur bağlanır. Başlatma komutunda kabuk (`sh`) kullanılmaz, çünkü adında `-` olan ayarları düşürür. Yeni servis eklenince `docker-compose.yml` dosyasına da eklenir.
 - Testlerdeki sahte Identity, token üretimi ve durdurulup açılabilen RabbitMQ (`TestBroker`) ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
@@ -116,6 +119,8 @@ Planlanan sekiz servisin ilk sürümü hazır.
 
 Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kullanıcısı, değiştirilemeyen denetim kayıtları) ve Adım 37 (e-posta doğrulaması) tamam. Toplam 269 test geçiyor.
 
-**Sıradaki:** Bütün servisleri tek komutla Docker'da çalıştırma önerildi, kullanıcının onayı bekleniyor. Kalan açıklar "Bilinen eksikler" bölümünde.
+Tek komutla çalıştırma tamam: Adım 38 (Dockerfile, Compose `apps` profili, CI'da imaj derleme).
+
+**Sıradaki:** İzleme (bir isteğin servisler arasındaki yolu) veya şifre sıfırlama önerildi, kullanıcının seçimi bekleniyor. Kalan açıklar "Bilinen eksikler" bölümünde.
 
 Bir adım tamamlandığında bu bölümü güncelle.

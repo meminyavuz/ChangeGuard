@@ -27,3 +27,13 @@ jobs:
 
       - name: Test
         run: dotnet test --no-build --configuration Release
+
+  build-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Compiles every service; only the last step depends on the chosen one.
+      - name: Build image
+        run: docker build --build-arg SERVICE=ApiGateway .

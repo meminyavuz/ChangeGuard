@@ -7,7 +7,8 @@ while the services are stopped:
 - Applies the migrations as the PostgreSQL admin.
 - Gives every service its own role, which can only use the tables of its own database.
   The Audit Service can add and read entries, but not change or delete them.
-- Creates new passwords for these roles on every run and stores them in user-secrets.
+- Creates new passwords for these roles on every run and stores them in user-secrets
+  and, for the containers, in the .secrets folder, which Git ignores.
 #>
 param(
     [string]$EnvFile = ".env",
@@ -68,6 +69,8 @@ Assert-Success "dotnet tool restore"
 dotnet build --verbosity quiet
 Assert-Success "dotnet build"
 
+New-Item ".secrets" -ItemType Directory -Force | Out-Null
+
 foreach ($service in $services) {
     $project = "src/Services/$($service.Name)Service"
     $role = $service.Role
@@ -76,6 +79,10 @@ foreach ($service in $services) {
 
     Set-Secret $project "RabbitMq:Password" $brokerPassword
     Set-Secret $project "ConnectionStrings:$($service.Name)Db" "$address;Username=$role;Password=$password"
+
+    # Containers reach the database under another address than "dotnet run" does.
+    $variable = "ConnectionStrings__$($service.Name)Db=Host=postgres;Database=$($service.Database);Username=$role;Password=$password"
+    Set-Content ".secrets/$($service.Name.ToLowerInvariant()).env" $variable -Encoding Ascii
 
     dotnet ef database update --no-build --project $project --connection "$address;Username=changeguard;Password='$adminPassword'" | Out-Null
     Assert-Success "The migration of $($service.Name)"

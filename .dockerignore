@@ -1,0 +1,6 @@
+# Only what the build needs. Secrets must never get into an image.
+*
+!src
+!global.json
+**/bin
+**/obj

@@ -1,4 +1,29 @@
+# docker compose up -d --wait                          database, message broker and mailbox for "dotnet run"
+# docker compose --profile apps up -d --build --wait  all of the above and every service, on http://localhost:5250
+
 name: changeguard
+
+x-service: &service
+  profiles: [apps]
+  healthcheck:
+    # The image contains no curl, so bash asks for /health itself.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+
+x-environment: &environment
+  # The services talk to each other without encryption, which they only accept in development.
+  ASPNETCORE_ENVIRONMENT: Development
+  Jwt__MetadataAddress: http://identity:8080/.well-known/openid-configuration
+
+x-messaging: &messaging
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Password: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+
+x-data-services: &needs-data
+  postgres: { condition: service_healthy }
+  rabbitmq: { condition: service_healthy }
 
 services:
   postgres:
@@ -40,6 +65,93 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+
+  identity:
+    <<: *service
+    build: { context: ., args: { SERVICE: IdentityService } }
+    command: ChangeGuard.IdentityService.dll
+    depends_on: *needs-data
+    env_file: [{ path: .secrets/identity.env, required: false }]
+    environment:
+      <<: [*environment, *messaging]
+      Smtp__Host: mailpit
+    volumes:
+      # The signing key and the first admin stay in user-secrets, where "dotnet run" finds them too.
+      - ${APPDATA:-.secrets}/Microsoft/UserSecrets/ba58a51c-4963-4615-ab74-759e04e56dba:/home/app/.microsoft/usersecrets/ba58a51c-4963-4615-ab74-759e04e56dba:ro
+
+  catalog:
+    <<: *service
+    build: { context: ., args: { SERVICE: CatalogService } }
+    command: ChangeGuard.CatalogService.dll
+    depends_on: *needs-data
+    env_file: [{ path: .secrets/catalog.env, required: false }]
+    environment:
+      <<: [*environment, *messaging]
+
+  change-request:
+    <<: *service
+    build: { context: ., args: { SERVICE: ChangeRequestService } }
+    command: ChangeGuard.ChangeRequestService.dll
+    depends_on: *needs-data
+    env_file: [{ path: .secrets/changerequest.env, required: false }]
+    environment:
+      <<: [*environment, *messaging]
+      Catalog__BaseUrl: http://catalog:8080
+
+  impact:
+    <<: *service
+    build: { context: ., args: { SERVICE: ImpactService } }
+    command: ChangeGuard.ImpactService.dll
+    environment:
+      <<: *environment
+      Catalog__BaseUrl: http://catalog:8080
+      ChangeRequests__BaseUrl: http://change-request:8080
+
+  approval:
+    <<: *service
+    build: { context: ., args: { SERVICE: ApprovalService } }
+    command: ChangeGuard.ApprovalService.dll
+    depends_on: *needs-data
+    env_file: [{ path: .secrets/approval.env, required: false }]
+    environment:
+      <<: [*environment, *messaging]
+      ChangeRequests__BaseUrl: http://change-request:8080
+      Impact__BaseUrl: http://impact:8080
+
+  notification:
+    <<: *service
+    build: { context: ., args: { SERVICE: NotificationService } }
+    command: ChangeGuard.NotificationService.dll
+    depends_on: *needs-data
+    env_file: [{ path: .secrets/notification.env, required: false }]
+    environment:
+      <<: [*environment, *messaging]
+
+  audit:
+    <<: *service
+    build: { context: ., args: { SERVICE: AuditService } }
+    command: ChangeGuard.AuditService.dll
+    depends_on: *needs-data
+    env_file: [{ path: .secrets/audit.env, required: false }]
+    environment:
+      <<: [*environment, *messaging]
+
+  gateway:
+    <<: *service
+    build: { context: ., args: { SERVICE: ApiGateway } }
+    command: ChangeGuard.ApiGateway.dll
+    # The only service that can be reached from outside the containers.
+    ports:
+      - "127.0.0.1:5250:8080"
+    environment:
+      <<: *environment
+      ReverseProxy__Clusters__identity__Destinations__default__Address: http://identity:8080
+      ReverseProxy__Clusters__catalog__Destinations__default__Address: http://catalog:8080
+      ReverseProxy__Clusters__change-requests__Destinations__default__Address: http://change-request:8080
+      ReverseProxy__Clusters__impact__Destinations__default__Address: http://impact:8080
+      ReverseProxy__Clusters__approvals__Destinations__default__Address: http://approval:8080
+      ReverseProxy__Clusters__notifications__Destinations__default__Address: http://notification:8080
+      ReverseProxy__Clusters__audit__Destinations__default__Address: http://audit:8080
 
 volumes:
   postgres-data:
