@@ -4,12 +4,18 @@
   <Folder Name="/src/Services/CatalogService/">
     <Project Path="src/Services/CatalogService/ChangeGuard.CatalogService.csproj" />
   </Folder>
+  <Folder Name="/src/Services/ChangeRequestService/">
+    <Project Path="src/Services/ChangeRequestService/ChangeGuard.ChangeRequestService.csproj" />
+  </Folder>
   <Folder Name="/src/Services/IdentityService/">
     <Project Path="src/Services/IdentityService/ChangeGuard.IdentityService.csproj" />
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/CatalogService.IntegrationTests/">
     <Project Path="tests/CatalogService.IntegrationTests/ChangeGuard.CatalogService.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/ChangeRequestService.IntegrationTests/">
+    <Project Path="tests/ChangeRequestService.IntegrationTests/ChangeGuard.ChangeRequestService.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tests/IdentityService.IntegrationTests/">
     <Project Path="tests/IdentityService.IntegrationTests/ChangeGuard.IdentityService.IntegrationTests.csproj" />

@@ -29,3 +29,17 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 - 13: Token doğrulama
 - 14: Varlık ekleme ve listeleme
 - 15: Bağımlılık ekleme ve sorgulama
+
+## Değişiklik Talebi, ilk sürüm
+
+- **Talep:** başlık, neden, sahibi, aşama ve değişecek bir veya daha fazla varlık.
+- **Aşamalar:** Taslak, Gönderildi, İptal. Taslağı yalnızca sahibi düzenler. Göndermek için en az bir varlık gerekir. Gönderilen talep kilitlenir. İptali yalnızca sahibi yapar, geri dönüşü yoktur. Onaylama ve reddetme Onay servisiyle birlikte eklenir.
+- **Yetki:** Giriş yapan herkes talep açar. Taslağı yalnızca sahibi, gönderilmiş talepleri giriş yapan herkes görür.
+- **Katalog bağı:** Varlığın var olduğu, eklenirken Katalog API'sine sorularak doğrulanır.
+
+Adımlar (her birinin tasarımı ayrıca onaylanır):
+
+- 16: Boş servis, kendi veritabanı, health check ve token doğrulama
+- 17: Taslak açma, düzenleme ve listeleme
+- 18: Taslağa varlık ekleme
+- 19: Gönderme ve iptal

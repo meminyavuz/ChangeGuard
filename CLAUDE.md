@@ -1,6 +1,6 @@
 # ChangeGuard
 
-Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity ve Catalog servisleri var. Servis planı: `docs/plan.md`.
+Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity, Catalog ve ChangeRequest servisleri var. Servis planı: `docs/plan.md`.
 Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek geliştiriyor.
 
 ## Çalışma şekli
@@ -36,10 +36,12 @@ dotnet build
 dotnet test
 dotnet run --project src/Services/IdentityService --launch-profile http   # http://localhost:5243
 dotnet run --project src/Services/CatalogService --launch-profile http    # http://localhost:5244
+dotnet run --project src/Services/ChangeRequestService --launch-profile http   # http://localhost:5245
 dotnet ef migrations add <Ad> --project src/Services/IdentityService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef database update --project src/Services/IdentityService
 dotnet ef database update --project src/Services/CatalogService
+dotnet ef database update --project src/Services/ChangeRequestService
 ```
 
 ## Mimari kararlar
@@ -48,14 +50,15 @@ dotnet ef database update --project src/Services/CatalogService
 - Kullanıcı kimlikleri `Guid`. E-posta aynı zamanda kullanıcı adı ve veritabanında benzersiz.
 - JWT RS256 ile imzalanır: yalnızca Identity token üretir, diğer servisler açık anahtarla doğrular. Ömür 15 dakika, refresh token yok.
 - Identity açık anahtarını `/.well-known/openid-configuration` ve `/.well-known/jwks.json` ile yayınlar. Diğer servisler `Jwt:MetadataAddress` ayarındaki adresten alıp önbellekte tutar.
-- Catalog'da her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
+- Catalog ve ChangeRequest'te her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
+- Token doğrulama kodu servislere bilerek kopyalandı. Dördüncü serviste de gerekirse ortak kütüphane yeniden konuşulur.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner.
 - Roller `Admin` ve `User`, migration ile eklenir. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
 - İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki kayıtlı kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
-- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
+- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
 - `Microsoft.Bcl.Cryptography` 10.0.16 bilerek doğrudan eklendi: JwtBearer'ın dolaylı getirdiği 10.0.2'de GHSA-jhxf-6qff-p2jg açığı var. Üst paket düzeltilmiş sürümü isteyene kadar kaldırma.
 
 ## Bilinen eksikler
@@ -67,8 +70,10 @@ dotnet ef database update --project src/Services/CatalogService
 
 Adım 1-11 tamam, son özellik commit'i `6b4fdfa`: health check, PostgreSQL, Identity tabloları, register, login, `/api/auth/me`, GitHub Actions ile CI, rol tabanlı yetkilendirme (RBAC). 20 entegrasyon testi geçiyor.
 
-Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 13 (token doğrulama), Adım 14 (varlıklar), Adım 15 (bağımlılıklar ve varlık silme). Toplam 54 test geçiyor.
+Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 13 (token doğrulama), Adım 14 (varlıklar), Adım 15 (bağımlılıklar ve varlık silme).
 
-**Sıradaki: 3. servis, Değişiklik Talebi.** Kapsamı ve adımları henüz konuşulmadı. Servis listesi ve sırası onaylandı: `docs/plan.md`.
+ChangeRequest: Adım 16 (iskelet, veritabanı, `/health`, token doğrulama) tamam. Toplam 61 test geçiyor.
+
+**Sıradaki: Adım 17, taslak açma, düzenleme ve listeleme.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
