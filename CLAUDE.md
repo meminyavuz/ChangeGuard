@@ -54,6 +54,7 @@ dotnet ef database update --project src/Services/ChangeRequestService
 - Identity dışındaki servislerde her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
 - Token doğrulama ve "her endpoint token ister" kuralı ortak kitaplıkta: `src/Shared/ChangeGuard.Authentication`. Identity dışındaki servisler `builder.AddIdentityTokenAuthentication()` ile kullanır. Ortak kitaplığa iş kuralı veya veri modeli konmaz.
 - Impact servisinin veritabanı ve gizli ayarı yoktur. `/health` yalnızca servisin kendisini gösterir, bağlı servisleri kontrol etmez.
+- `GET /api/change-requests/{id}/impact`: talepteki varlıklardan başlayıp Catalog'a kat kat sorar, sonucu saklamaz. Risk: etkilenen yoksa `Low`; en fazla 5 varlık ve tek ekip `Medium`; fazlası `High`; seçilen varlık Catalog'dan silinmişse ve sonuç zaten `High` değilse `Unknown`. Analiz en fazla 15 saniye (`Analysis:TimeoutSeconds`); eksik sonuç yerine 503 döner.
 - Testlerdeki sahte Identity ve token üretimi ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
@@ -81,8 +82,8 @@ Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 1
 
 ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, token doğrulama), Adım 17 (taslak açma, düzenleme, listeleme), Adım 18 (taslağa varlık ekleme), Adım 19 (gönderme ve iptal).
 
-Etki Analizi: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu) ve Adım 22 (servis iskeleti, `/health`, token doğrulama) tamam. Toplam 100 test geçiyor.
+Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu), Adım 22 (servis iskeleti), Adım 23 (zincir ve risk hesabı). Toplam 119 test geçiyor.
 
-**Sıradaki: Adım 23, zinciri takip etme ve risk hesabı.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
+**Sıradaki: 5. servis, Onay.** Kapsamı ve adımları henüz konuşulmadı. Onaylayanın gördüğü analiz sonucunun saklanıp saklanmayacağı burada kararlaştırılacak. Servis listesi ve sırası onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.

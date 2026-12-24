@@ -9,8 +9,8 @@ Kurumsal sistemlerde bir değişiklik yapılmadan önce neleri etkileyeceğini, 
 | 1 | Identity | Bu kişi kim, yetkisi ne? | Temeli hazır |
 | 2 | Katalog | Hangi sistemler ve veriler var, kim kime bağlı? | İlk sürümü hazır |
 | 3 | Değişiklik Talebi | Kim, neyi, neden değiştirmek istiyor? | İlk sürümü hazır |
-| 4 | Etki Analizi | Bu değişiklik neleri etkiler, ne kadar riskli? | Sırada |
-| 5 | Onay | Kim onaylamalı, onayladı mı? | |
+| 4 | Etki Analizi | Bu değişiklik neleri etkiler, ne kadar riskli? | İlk sürümü hazır |
+| 5 | Onay | Kim onaylamalı, onayladı mı? | Sırada |
 | 6 | Bildirim | Etkilenen ekiplere kim haber verecek? | |
 | 7 | Denetim Kaydı | Kim, ne zaman, ne yaptı? | |
 | 8 | API Gateway | Dışarıdan gelen istek hangi servise gidecek? | |
@@ -48,7 +48,7 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 
 - **Soru:** `GET /api/change-requests/{id}/impact`. Talepteki varlıkları doğrudan veya dolaylı kullanan bütün varlıkları, kaçıncı katta olduklarını ve risk seviyesini döner.
 - **Zincir:** Servis, Katalog'a kat kat "bunları kim kullanıyor?" diye toplu sorar. Her varlığa bir kez bakar, döngüler sorun olmaz.
-- **Risk:** Etkilenen yoksa Düşük. En fazla 5 varlık ve hepsi tek ekipteyse Orta. 5'ten fazla varlık veya birden fazla ekip varsa Yüksek.
+- **Risk:** Etkilenen yoksa Düşük. En fazla 5 varlık ve hepsi tek ekipteyse Orta. 5'ten fazla varlık veya birden fazla ekip varsa Yüksek. Seçilen bir varlık Katalog'dan silinmişse ve sonuç zaten Yüksek değilse Belirsiz.
 - **Sonuç saklanmaz**, her istekte hesaplanır; servisin veritabanı yoktur. Onaylayanın gördüğü sonucu saklamak Onay servisinde konuşulacak.
 - **Yetki:** Sorular kullanıcının token'ıyla sorulur; talebi göremeyen analizini de göremez. Bir servis cevap vermezse eksik sonuç yerine 503 döner.
 

@@ -1,0 +1,15 @@
+namespace ChangeGuard.ImpactService.Infrastructure.Services;
+
+public record ChangeRequestAsset(Guid Id, string Name, string Type);
+
+public record ChangeRequest(Guid Id, IReadOnlyList<ChangeRequestAsset> Assets);
+
+public class ChangeRequestClient(HttpClient http)
+{
+    /// <summary>Returns null when the change request does not exist or the user cannot see it.</summary>
+    public async Task<ChangeRequest?> FindAsync(Guid id, string accessToken, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/change-requests/{id}");
+        return await http.SendAsync<ChangeRequest>(request, accessToken, cancellationToken);
+    }
+}
