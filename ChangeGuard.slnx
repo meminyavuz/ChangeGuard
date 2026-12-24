@@ -10,10 +10,15 @@
   <Folder Name="/src/Services/IdentityService/">
     <Project Path="src/Services/IdentityService/ChangeGuard.IdentityService.csproj" />
   </Folder>
+  <Folder Name="/src/Services/ImpactService/">
+    <Project Path="src/Services/ImpactService/ChangeGuard.ImpactService.csproj" />
+  </Folder>
   <Folder Name="/src/Shared/">
     <Project Path="src/Shared/ChangeGuard.Authentication/ChangeGuard.Authentication.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/ChangeGuard.Testing/ChangeGuard.Testing.csproj" />
+  </Folder>
   <Folder Name="/tests/CatalogService.IntegrationTests/">
     <Project Path="tests/CatalogService.IntegrationTests/ChangeGuard.CatalogService.IntegrationTests.csproj" />
   </Folder>
@@ -22,5 +27,8 @@
   </Folder>
   <Folder Name="/tests/IdentityService.IntegrationTests/">
     <Project Path="tests/IdentityService.IntegrationTests/ChangeGuard.IdentityService.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/ImpactService.IntegrationTests/">
+    <Project Path="tests/ImpactService.IntegrationTests/ChangeGuard.ImpactService.IntegrationTests.csproj" />
   </Folder>
 </Solution>

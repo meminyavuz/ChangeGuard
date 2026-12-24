@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using ChangeGuard.Testing;
 
 namespace ChangeGuard.ChangeRequestService.IntegrationTests;
 
@@ -35,7 +36,7 @@ public class DraftTests(ChangeRequestApiFactory factory) : IClassFixture<ChangeR
         Assert.Equal("Drop Fax column", draft.Title);
         Assert.Equal("Nobody uses it", draft.Reason);
         Assert.Equal("Draft", draft.Status);
-        Assert.Equal(ChangeRequestApiFactory.UserId("create@example.com"), draft.OwnerId);
+        Assert.Equal(TestIdentity.UserId("create@example.com"), draft.OwnerId);
         Assert.Equal("create@example.com", draft.OwnerEmail);
         Assert.Equal(draft.CreatedAt, draft.UpdatedAt);
         Assert.InRange(draft.CreatedAt, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(1));
@@ -54,7 +55,7 @@ public class DraftTests(ChangeRequestApiFactory factory) : IClassFixture<ChangeR
         });
 
         var draft = (await response.Content.ReadFromJsonAsync<DraftResponse>())!;
-        Assert.Equal(ChangeRequestApiFactory.UserId("real@example.com"), draft.OwnerId);
+        Assert.Equal(TestIdentity.UserId("real@example.com"), draft.OwnerId);
         Assert.Equal("real@example.com", draft.OwnerEmail);
         Assert.Equal("Draft", draft.Status);
     }

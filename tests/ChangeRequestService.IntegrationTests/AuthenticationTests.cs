@@ -23,7 +23,7 @@ public class AuthenticationTests(ChangeRequestApiFactory factory) : IClassFixtur
 
     [Fact]
     public async Task Token_from_identity_is_accepted() =>
-        Assert.Equal(HttpStatusCode.NotFound, await Get(factory.CreateToken()));
+        Assert.Equal(HttpStatusCode.NotFound, await Get(factory.Identity.CreateToken()));
 
     [Fact]
     public async Task Missing_token_returns_unauthorized() =>
@@ -31,20 +31,20 @@ public class AuthenticationTests(ChangeRequestApiFactory factory) : IClassFixtur
 
     [Fact]
     public async Task Expired_token_returns_unauthorized() =>
-        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.CreateToken(expiresInMinutes: -5)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.Identity.CreateToken(expiresInMinutes: -5)));
 
     [Fact]
     public async Task Token_signed_with_another_key_returns_unauthorized()
     {
         var otherKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "identity-key" };
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.CreateToken(otherKey)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.Identity.CreateToken(otherKey)));
     }
 
     [Fact]
     public async Task Token_with_wrong_issuer_or_audience_returns_unauthorized()
     {
-        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.CreateToken(issuer: "someone-else")));
-        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.CreateToken(audience: "another-system")));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.Identity.CreateToken(issuer: "someone-else")));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Get(factory.Identity.CreateToken(audience: "another-system")));
     }
 }

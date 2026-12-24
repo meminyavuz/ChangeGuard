@@ -1,6 +1,6 @@
 # ChangeGuard
 
-Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity, Catalog ve ChangeRequest servisleri var. Servis planı: `docs/plan.md`.
+Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity, Catalog, ChangeRequest ve Impact (Etki Analizi) servisleri var. Servis planı: `docs/plan.md`.
 Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek geliştiriyor.
 
 ## Çalışma şekli
@@ -37,6 +37,7 @@ dotnet test
 dotnet run --project src/Services/IdentityService --launch-profile http   # http://localhost:5243
 dotnet run --project src/Services/CatalogService --launch-profile http    # http://localhost:5244
 dotnet run --project src/Services/ChangeRequestService --launch-profile http   # http://localhost:5245
+dotnet run --project src/Services/ImpactService --launch-profile http     # http://localhost:5246
 dotnet ef migrations add <Ad> --project src/Services/IdentityService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef database update --project src/Services/IdentityService
@@ -50,8 +51,10 @@ dotnet ef database update --project src/Services/ChangeRequestService
 - Kullanıcı kimlikleri `Guid`. E-posta aynı zamanda kullanıcı adı ve veritabanında benzersiz.
 - JWT RS256 ile imzalanır: yalnızca Identity token üretir, diğer servisler açık anahtarla doğrular. Ömür 15 dakika, refresh token yok.
 - Identity açık anahtarını `/.well-known/openid-configuration` ve `/.well-known/jwks.json` ile yayınlar. Diğer servisler `Jwt:MetadataAddress` ayarındaki adresten alıp önbellekte tutar.
-- Catalog ve ChangeRequest'te her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
+- Identity dışındaki servislerde her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
 - Token doğrulama ve "her endpoint token ister" kuralı ortak kitaplıkta: `src/Shared/ChangeGuard.Authentication`. Identity dışındaki servisler `builder.AddIdentityTokenAuthentication()` ile kullanır. Ortak kitaplığa iş kuralı veya veri modeli konmaz.
+- Impact servisinin veritabanı ve gizli ayarı yoktur. `/health` yalnızca servisin kendisini gösterir, bağlı servisleri kontrol etmez.
+- Testlerdeki sahte Identity ve token üretimi ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - Toplu sorgu: `POST /api/assets/dependents/search` (1-500 kimlik), verilen varlıklardan en az birini doğrudan kullananları döner. Catalog'da olmayanlar `missingAssetIds` içinde bildirilir.
@@ -78,8 +81,8 @@ Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 1
 
 ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, token doğrulama), Adım 17 (taslak açma, düzenleme, listeleme), Adım 18 (taslağa varlık ekleme), Adım 19 (gönderme ve iptal).
 
-Adım 20 (token doğrulamayı ortak kitaplığa taşıma) ve Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu) tamam. Toplam 94 test geçiyor.
+Etki Analizi: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu) ve Adım 22 (servis iskeleti, `/health`, token doğrulama) tamam. Toplam 100 test geçiyor.
 
-**Sıradaki: Adım 22, Etki Analizi servisinin iskeleti.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
+**Sıradaki: Adım 23, zinciri takip etme ve risk hesabı.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
