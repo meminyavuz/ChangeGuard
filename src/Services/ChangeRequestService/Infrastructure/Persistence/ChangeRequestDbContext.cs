@@ -17,6 +17,8 @@ public class ChangeRequestDbContext(DbContextOptions<ChangeRequestDbContext> opt
             request.Property(r => r.OwnerEmail).HasMaxLength(256);
             request.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
             request.HasIndex(r => new { r.OwnerId, r.CreatedAt });
+            // PostgreSQL changes the hidden xmin column on every update, so a save based on stale data fails.
+            request.Property<uint>("Version").IsRowVersion();
             request.HasMany(r => r.Assets).WithOne().HasForeignKey(a => a.ChangeRequestId);
         });
 

@@ -26,11 +26,14 @@ public record ChangeRequestResponse(
     ChangeRequestStatus Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? CancelledAt,
     IReadOnlyList<ChangeRequestAssetResponse> Assets)
 {
     public static readonly Expression<Func<ChangeRequest, ChangeRequestResponse>> FromEntity = r =>
         new ChangeRequestResponse(
             r.Id, r.Title, r.Reason, r.OwnerId, r.OwnerEmail, r.Status, r.CreatedAt, r.UpdatedAt,
+            r.SubmittedAt, r.CancelledAt,
             r.Assets
                 .OrderBy(a => a.Name)
                 .ThenBy(a => a.AssetId)
@@ -50,8 +53,9 @@ public class ChangeRequestsController(
 {
     private Guid UserId => Guid.Parse(User.FindFirstValue("sub")!);
 
-    // Drafts belong to their owner; for anyone else they do not exist.
-    private IQueryable<ChangeRequest> Visible => db.ChangeRequests.Where(r => r.OwnerId == UserId);
+    // For anyone but its owner, a request does not exist until it is submitted.
+    private IQueryable<ChangeRequest> Visible =>
+        db.ChangeRequests.Where(r => r.OwnerId == UserId || r.SubmittedAt != null);
 
     [HttpGet]
     public async Task<ActionResult<ChangeRequestPageResponse>> List(
@@ -97,27 +101,31 @@ public class ChangeRequestsController(
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, SaveChangeRequestRequest request)
-    {
-        var changeRequest = await Visible.SingleOrDefaultAsync(r => r.Id == id);
-        if (changeRequest is null)
-        {
-            return NotFound();
-        }
+    public Task<IActionResult> Update(Guid id, SaveChangeRequestRequest request) =>
+        Change(id, changeRequest => changeRequest.Update(request.Title, request.Reason));
 
-        changeRequest.Update(request.Title, request.Reason);
-        await db.SaveChangesAsync();
+    [HttpPost("{id:guid}/submit")]
+    public Task<IActionResult> Submit(Guid id) => Change(id, changeRequest => changeRequest.Submit());
 
-        return NoContent();
-    }
+    [HttpPost("{id:guid}/cancel")]
+    public Task<IActionResult> Cancel(Guid id) => Change(id, changeRequest => changeRequest.Cancel());
+
+    [HttpDelete("{id:guid}/assets/{assetId:guid}")]
+    public Task<IActionResult> RemoveAsset(Guid id, Guid assetId) =>
+        Change(id, changeRequest => changeRequest.RemoveAsset(assetId));
 
     [HttpPut("{id:guid}/assets/{assetId:guid}")]
     public async Task<IActionResult> AddAsset(Guid id, Guid assetId, CancellationToken cancellationToken)
     {
-        var changeRequest = await FindWithAssets(id);
+        var (changeRequest, error) = await FindOwn(id);
         if (changeRequest is null)
         {
-            return NotFound();
+            return error!;
+        }
+
+        if (changeRequest.Status != ChangeRequestStatus.Draft)
+        {
+            return ConflictProblem("Only a draft can be changed or submitted.");
         }
 
         if (changeRequest.HasAsset(assetId))
@@ -145,36 +153,72 @@ public class ChangeRequestsController(
         }
 
         changeRequest.AddAsset(assetId, asset.Name, asset.Type);
+        if (await TrySaveAsync())
+        {
+            return NoContent();
+        }
+
+        // A simultaneous request may have added the same asset first; then the result is what was asked for.
+        var alreadyAdded = await db.ChangeRequests.AsNoTracking().AnyAsync(r =>
+            r.Id == id && r.Status == ChangeRequestStatus.Draft && r.Assets.Any(a => a.AssetId == assetId));
+        return alreadyAdded ? NoContent() : ChangedMeanwhile();
+    }
+
+    private async Task<IActionResult> Change(Guid id, Action<ChangeRequest> change)
+    {
+        var (changeRequest, error) = await FindOwn(id);
+        if (changeRequest is null)
+        {
+            return error!;
+        }
+
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            change(changeRequest);
+        }
+        catch (InvalidStateException ex)
+        {
+            return ConflictProblem(ex.Message);
+        }
+
+        return await TrySaveAsync() ? NoContent() : ChangedMeanwhile();
+    }
+
+    private async Task<(ChangeRequest? ChangeRequest, IActionResult? Error)> FindOwn(Guid id)
+    {
+        var changeRequest = await Visible.Include(r => r.Assets).SingleOrDefaultAsync(r => r.Id == id);
+        if (changeRequest is null)
+        {
+            return (null, NotFound());
+        }
+
+        return changeRequest.OwnerId == UserId ? (changeRequest, null) : (null, Forbid());
+    }
+
+    /// <summary>Returns false when another request changed the same data first.</summary>
+    private async Task<bool> TrySaveAsync()
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation
         })
         {
-            // A simultaneous request added the same asset first; the result is the same.
+            return false;
         }
-
-        return NoContent();
     }
 
-    [HttpDelete("{id:guid}/assets/{assetId:guid}")]
-    public async Task<IActionResult> RemoveAsset(Guid id, Guid assetId)
-    {
-        var changeRequest = await FindWithAssets(id);
-        if (changeRequest is null)
-        {
-            return NotFound();
-        }
+    private ObjectResult ChangedMeanwhile() =>
+        ConflictProblem("The change request was changed by another request. Reload it and try again.");
 
-        changeRequest.RemoveAsset(assetId);
-        await db.SaveChangesAsync();
-
-        return NoContent();
-    }
-
-    private Task<ChangeRequest?> FindWithAssets(Guid id) =>
-        Visible.Include(r => r.Assets).SingleOrDefaultAsync(r => r.Id == id);
+    private ObjectResult ConflictProblem(string detail) =>
+        Problem(statusCode: StatusCodes.Status409Conflict, detail: detail);
 }

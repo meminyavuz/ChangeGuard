@@ -8,8 +8,8 @@ Kurumsal sistemlerde bir değişiklik yapılmadan önce neleri etkileyeceğini, 
 |---|---|---|---|
 | 1 | Identity | Bu kişi kim, yetkisi ne? | Temeli hazır |
 | 2 | Katalog | Hangi sistemler ve veriler var, kim kime bağlı? | İlk sürümü hazır |
-| 3 | Değişiklik Talebi | Kim, neyi, neden değiştirmek istiyor? | Sırada |
-| 4 | Etki Analizi | Bu değişiklik neleri etkiler, ne kadar riskli? | |
+| 3 | Değişiklik Talebi | Kim, neyi, neden değiştirmek istiyor? | İlk sürümü hazır |
+| 4 | Etki Analizi | Bu değişiklik neleri etkiler, ne kadar riskli? | Sırada |
 | 5 | Onay | Kim onaylamalı, onayladı mı? | |
 | 6 | Bildirim | Etkilenen ekiplere kim haber verecek? | |
 | 7 | Denetim Kaydı | Kim, ne zaman, ne yaptı? | |
