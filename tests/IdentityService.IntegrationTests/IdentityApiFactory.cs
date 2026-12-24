@@ -4,9 +4,11 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ChangeGuard.IdentityService.Infrastructure.Email;
+using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
 using ChangeGuard.Testing;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +44,7 @@ public class FakeEmailSender : IEmailSender
 public class IdentityApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private record ConfirmResponse(Guid Id);
+    private record LoginResponse(string AccessToken);
 
     public TestDatabase Database { get; } = new();
     public FakeEmailSender Emails { get; } = new();
@@ -66,6 +69,21 @@ public class IdentityApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             "/api/auth/confirm", new { code = Emails.To(email)[^1].Code, password });
         Assert.Equal(HttpStatusCode.Created, confirmed.StatusCode);
         return (await confirmed.Content.ReadFromJsonAsync<ConfirmResponse>())!.Id;
+    }
+
+    public async Task<(Guid Id, string Token)> CreateAdminAsync(string email)
+    {
+        const string password = "Test123!";
+        var id = await CreateAccountAsync(email, password);
+        using (var scope = Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var result = await users.AddToRoleAsync((await users.FindByIdAsync(id.ToString()))!, RoleNames.Admin);
+            Assert.True(result.Succeeded);
+        }
+
+        var login = await CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password });
+        return (id, (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken);
     }
 
     public Task InitializeAsync() => Database.StartAsync<IdentityDbContext>();

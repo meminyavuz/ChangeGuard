@@ -127,3 +127,22 @@ Adımlar:
 Adımlar:
 
 - 39: Ortak izleme kitaplığı, izin olaylarla taşınması ve izleme ekranı
+
+## Otomatik katalog
+
+Bağlantılar bugün elle giriliyor. Amaç, her ekibin kendi reposundaki `changeguard.yml` dosyasına neyi kullandığını yazması ve CI'ın bunu kataloğa göndermesi. CI, yayından önce onay durumunu da sorabilir.
+
+- **Kimlik:** CI gizli anahtarla kısa ömürlü token alır. GitHub'ın kendi kimliği (OIDC) sonra eklenebilir.
+- **Yetki:** Makineye açıkça izin verilmeyen her şey yasaktır. Her makine yalnızca kendi servisini değiştirir, elle girilen bağlantılara dokunmaz.
+- **Eksik sistemler:** Dosyada katalogda olmayan bir sistem varsa bilinenler kaydedilir, eksikler uyarı olarak döner.
+
+Adımlar:
+
+- 41: Makine hesapları ve token
+- 42: Makine izinleri: kataloğu eşitleme ve onay durumunu okuma
+- 43: Katalog eşitleme ve yeni varlık türleri (kuyruk, dış API, uygulama, dosya)
+- 44: `changeguard.yml` biçimi, gönderen ve onayı kontrol eden betik, örnek CI adımı
+
+## Sonraki
+
+- 45: Servis başına RabbitMQ kullanıcısı. Servis yalnızca kendi olaylarını gönderir ve kendi kuyruğunu okur.

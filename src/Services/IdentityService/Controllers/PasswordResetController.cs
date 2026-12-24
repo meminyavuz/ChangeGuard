@@ -46,12 +46,12 @@ public class PasswordResetController(
                 .Where(u => u.NormalizedEmail == normalizedEmail)
                 .Select(u => u.Email)
                 .SingleOrDefaultAsync(cancellationToken);
-            var code = EmailCode.Create();
+            var code = RandomSecret.Create();
 
             // Saved only when the email was sent, so a failed attempt does not count.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             db.PasswordResetRequests.Add(new PasswordResetRequest(
-                normalizedEmail, accountEmail is null ? null : EmailCode.Hash(code)));
+                normalizedEmail, accountEmail is null ? null : RandomSecret.Hash(code)));
             await db.SaveChangesAsync(cancellationToken);
             try
             {
@@ -76,7 +76,7 @@ public class PasswordResetController(
     [HttpPost("reset-password")]
     public async Task<IActionResult> Reset(ResetPasswordRequest request)
     {
-        var codeHash = EmailCode.Hash(request.Code);
+        var codeHash = RandomSecret.Hash(request.Code);
         var oldest = DateTimeOffset.UtcNow - CodeLifetime;
         await using var transaction = await db.Database.BeginTransactionAsync();
 

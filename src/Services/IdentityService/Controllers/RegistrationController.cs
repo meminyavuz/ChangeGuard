@@ -42,12 +42,12 @@ public class RegistrationController(
         if (recent < MaxEmailsPerHour)
         {
             var hasAccount = await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
-            var code = EmailCode.Create();
+            var code = RandomSecret.Create();
 
             // Saved only when the email was sent, so a failed attempt does not count.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             db.RegistrationRequests.Add(new RegistrationRequest(
-                request.Email, normalizedEmail, hasAccount ? null : EmailCode.Hash(code)));
+                request.Email, normalizedEmail, hasAccount ? null : RandomSecret.Hash(code)));
             await db.SaveChangesAsync(cancellationToken);
             try
             {
@@ -72,7 +72,7 @@ public class RegistrationController(
     [HttpPost("confirm")]
     public async Task<IActionResult> Confirm(ConfirmRequest request)
     {
-        var codeHash = EmailCode.Hash(request.Code);
+        var codeHash = RandomSecret.Hash(request.Code);
         var oldest = DateTimeOffset.UtcNow - CodeLifetime;
         var registration = await db.RegistrationRequests.AsNoTracking()
             .SingleOrDefaultAsync(r => r.CodeHash == codeHash && r.CreatedAt > oldest);

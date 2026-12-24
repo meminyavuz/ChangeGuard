@@ -32,18 +32,7 @@ public class RoleTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFa
     private static string[] RolesIn(string token) =>
         new JsonWebToken(token).Claims.Where(c => c.Type == "role").Select(c => c.Value).Order().ToArray();
 
-    private async Task<(Guid Id, string Token)> CreateAdmin(string email)
-    {
-        var id = await Register(email);
-        using (var scope = factory.Services.CreateScope())
-        {
-            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var result = await users.AddToRoleAsync((await users.FindByIdAsync(id.ToString()))!, "Admin");
-            Assert.True(result.Succeeded);
-        }
-
-        return (id, await GetToken(_client, email));
-    }
+    private Task<(Guid Id, string Token)> CreateAdmin(string email) => factory.CreateAdminAsync(email);
 
     private async Task RemoveAllAdmins()
     {

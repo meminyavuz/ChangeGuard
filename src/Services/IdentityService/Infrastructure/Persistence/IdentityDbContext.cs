@@ -11,6 +11,7 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
 {
     public DbSet<RegistrationRequest> RegistrationRequests => Set<RegistrationRequest>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
+    public DbSet<ApiClient> ApiClients => Set<ApiClient>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -37,6 +38,13 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
             request.Property(r => r.NormalizedEmail).HasMaxLength(256);
             request.HasIndex(r => new { r.NormalizedEmail, r.CreatedAt });
             request.HasIndex(r => r.CodeHash).IsUnique();
+        });
+
+        builder.Entity<ApiClient>(client =>
+        {
+            client.Property(c => c.Id).ValueGeneratedNever();
+            client.Property(c => c.Name).HasMaxLength(ApiClient.NameMaxLength);
+            client.HasIndex(c => c.Name).IsUnique();
         });
 
         builder.Entity<IdentityRole<Guid>>().HasData(

@@ -46,15 +46,17 @@ public class RateLimitTests(GatewayFactory factory) : IClassFixture<GatewayFacto
         Assert.Equal(HttpStatusCode.OK, (await Send(Client("203.0.113.8"), "login")).StatusCode);
     }
 
-    [Fact]
-    public async Task Password_resets_are_limited_like_sign_ins()
+    [Theory]
+    [InlineData("forgot-password")]
+    [InlineData("reset-password")]
+    [InlineData("token")]
+    public async Task Password_resets_and_client_tokens_are_limited_like_sign_ins(string action)
     {
         var attacker = Client("203.0.113.9");
-        var actions = new Queue<string>(["forgot-password", "reset-password", "forgot-password"]);
 
         Assert.Equal(
             [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests],
-            await Repeat(3, () => attacker.PostAsJsonAsync($"/api/auth/{actions.Dequeue()}", new { })));
+            await Repeat(3, () => attacker.PostAsJsonAsync($"/api/auth/{action}", new { })));
     }
 
     [Fact]

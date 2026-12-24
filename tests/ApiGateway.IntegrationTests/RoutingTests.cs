@@ -11,6 +11,8 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
     [Theory]
     [InlineData("GET", "/api/auth/me", "identity")]
     [InlineData("PUT", $"/api/users/{Id}/roles/Approver", "identity")]
+    [InlineData("GET", "/api/clients", "identity")]
+    [InlineData("POST", $"/api/clients/{Id}/secret", "identity")]
     [InlineData("GET", "/api/assets", "catalog")]
     [InlineData("PUT", $"/api/assets/{Id}/dependencies/{Id}", "catalog")]
     [InlineData("POST", "/api/assets/dependents/search", "catalog")]
@@ -46,6 +48,7 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
     [InlineData("confirm")]
     [InlineData("forgot-password")]
     [InlineData("reset-password")]
+    [InlineData("token")]
     public async Task Signing_in_needs_no_token(string action)
     {
         var response = await factory.CreateClient().PostAsJsonAsync($"/api/auth/{action}", new { email = "ayse@example.com" });
