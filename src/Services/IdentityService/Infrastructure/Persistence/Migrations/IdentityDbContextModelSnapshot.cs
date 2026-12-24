@@ -113,6 +113,22 @@ namespace ChangeGuard.IdentityService.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("RoleNameIndex");
 
                     b.ToTable("AspNetRoles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0b5c4f0e-6a3d-4c53-9d0a-2f7f3f1c8a01"),
+                            ConcurrencyStamp = "0b5c4f0e-6a3d-4c53-9d0a-2f7f3f1c8a01",
+                            Name = "Admin",
+                            NormalizedName = "ADMIN"
+                        },
+                        new
+                        {
+                            Id = new Guid("7d1e9b62-58c4-4f0b-8e36-c4a95d20be02"),
+                            ConcurrencyStamp = "7d1e9b62-58c4-4f0b-8e36-c4a95d20be02",
+                            Name = "User",
+                            NormalizedName = "USER"
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

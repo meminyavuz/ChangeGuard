@@ -9,9 +9,10 @@ public class JwtTokenService(RsaSecurityKey signingKey)
 {
     public const string Issuer = "changeguard-identity";
     public const string Audience = "changeguard";
+    public const string RoleClaimType = "role";
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
-    public string CreateToken(ApplicationUser user) =>
+    public string CreateToken(ApplicationUser user, IEnumerable<string> roles) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer,
@@ -20,7 +21,8 @@ public class JwtTokenService(RsaSecurityKey signingKey)
             [
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email!),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                .. roles.Select(role => new Claim(RoleClaimType, role))
             ]),
             Expires = DateTime.UtcNow.Add(Lifetime),
             SigningCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256)

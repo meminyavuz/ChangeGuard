@@ -39,6 +39,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             ValidIssuer = JwtTokenService.Issuer,
             ValidAudience = JwtTokenService.Audience,
+            RoleClaimType = JwtTokenService.RoleClaimType,
             IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)),
             ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
             ClockSkew = TimeSpan.FromSeconds(30)
@@ -61,5 +62,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/health");
+
+await app.GrantConfiguredAdminAsync();
 
 app.Run();

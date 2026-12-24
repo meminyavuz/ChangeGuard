@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using ChangeGuard.IdentityService.Infrastructure.Identity;
+using ChangeGuard.IdentityService.Infrastructure.Persistence;
 using System.Security.Claims;
 using ChangeGuard.IdentityService.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -18,7 +19,7 @@ public record LoginRequest([Required] string Email, [Required] string Password);
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<ApplicationUser> userManager, JwtTokenService tokens) : ControllerBase
+public class AuthController(UserManager<ApplicationUser> userManager, JwtTokenService tokens, IdentityDbContext db) : ControllerBase
 {
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
@@ -39,7 +40,7 @@ public class AuthController(UserManager<ApplicationUser> userManager, JwtTokenSe
 
         return Ok(new
         {
-            AccessToken = tokens.CreateToken(user),
+            AccessToken = tokens.CreateToken(user, await userManager.GetRolesAsync(user)),
             ExpiresIn = (int)JwtTokenService.Lifetime.TotalSeconds
         });
     }
@@ -53,6 +54,8 @@ public class AuthController(UserManager<ApplicationUser> userManager, JwtTokenSe
     public async Task<IActionResult> Register(RegisterRequest request)
     {
         var user = new ApplicationUser { UserName = request.Email, Email = request.Email };
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
 
         IdentityResult result;
         try
@@ -69,6 +72,13 @@ public class AuthController(UserManager<ApplicationUser> userManager, JwtTokenSe
 
         if (result.Succeeded)
         {
+            var roleResult = await userManager.AddToRoleAsync(user, RoleNames.User);
+            if (!roleResult.Succeeded)
+            {
+                throw new InvalidOperationException($"Could not grant the default role: {roleResult}");
+            }
+
+            await transaction.CommitAsync();
             return StatusCode(StatusCodes.Status201Created, new { user.Id, user.Email });
         }
 

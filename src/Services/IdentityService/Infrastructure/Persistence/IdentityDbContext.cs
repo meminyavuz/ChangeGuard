@@ -16,5 +16,21 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
             .HasIndex(user => user.NormalizedEmail)
             .HasDatabaseName("EmailIndex")
             .IsUnique();
+
+        builder.Entity<IdentityRole<Guid>>().HasData(
+            new IdentityRole<Guid>
+            {
+                Id = new Guid("0b5c4f0e-6a3d-4c53-9d0a-2f7f3f1c8a01"),
+                Name = RoleNames.Admin,
+                NormalizedName = "ADMIN",
+                ConcurrencyStamp = "0b5c4f0e-6a3d-4c53-9d0a-2f7f3f1c8a01"
+            },
+            new IdentityRole<Guid>
+            {
+                Id = new Guid("7d1e9b62-58c4-4f0b-8e36-c4a95d20be02"),
+                Name = RoleNames.User,
+                NormalizedName = "USER",
+                ConcurrencyStamp = "7d1e9b62-58c4-4f0b-8e36-c4a95d20be02"
+            });
     }
 }
