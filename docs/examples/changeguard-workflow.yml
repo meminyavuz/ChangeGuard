@@ -1,0 +1,55 @@
+# Example for the repository of a team. Copy it to .github/workflows/changeguard.yml,
+# and copy scripts/changeguard.sh from ChangeGuard to the same path. See docs/ci.md.
+name: ChangeGuard
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Every night: a dependency on an asset that was added later is only saved by a new sync.
+    - cron: "17 2 * * *"
+  # Starting it by hand releases a change.
+  workflow_dispatch:
+    inputs:
+      change_request:
+        description: Id of the approved change request
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CHANGEGUARD_URL: ${{ vars.CHANGEGUARD_URL }}
+  CHANGEGUARD_CLIENT_ID: ${{ vars.CHANGEGUARD_CLIENT_ID }}
+
+jobs:
+  sync-catalog:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Send changeguard.json to the catalog
+        run: bash scripts/changeguard.sh sync
+        env:
+          CHANGEGUARD_CLIENT_SECRET: ${{ secrets.CHANGEGUARD_CLIENT_SECRET }}
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Build and test here. The check comes last, because an approval can be cancelled in the meantime.
+
+      - name: Stop unless the change request is approved
+        run: bash scripts/changeguard.sh check "$CHANGE_REQUEST"
+        env:
+          CHANGEGUARD_CLIENT_SECRET: ${{ secrets.CHANGEGUARD_CLIENT_SECRET }}
+          # Passed as a variable, so that the text can never run as a command.
+          CHANGE_REQUEST: ${{ inputs.change_request }}
+
+      - name: Release
+        run: echo "Replace this step with your own release."

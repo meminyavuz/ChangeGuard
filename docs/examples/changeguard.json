@@ -1,0 +1,11 @@
+[
+  { "name": "Stok tablosu", "type": "Table", "ownerTeam": "Depo", "uses": [] },
+  {
+    "name": "Stok servisi",
+    "type": "Service",
+    "ownerTeam": "Depo",
+    "uses": [
+      { "type": "Table", "name": "Stok tablosu" }
+    ]
+  }
+]

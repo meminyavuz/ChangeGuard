@@ -130,7 +130,7 @@ Adımlar:
 
 ## Otomatik katalog
 
-Bağlantılar bugün elle giriliyor. Amaç, her ekibin kendi reposundaki `changeguard.yml` dosyasına neyi kullandığını yazması ve CI'ın bunu kataloğa göndermesi. CI, yayından önce onay durumunu da sorabilir.
+Amaç, bağlantıların elle girilmemesi: her ekip kendi reposundaki `changeguard.json` dosyasına neyi kullandığını yazar, CI bunu kataloğa gönderir. CI, yayından önce onay durumunu da sorabilir.
 
 - **Kimlik:** CI gizli anahtarla kısa ömürlü token alır. GitHub'ın kendi kimliği (OIDC) sonra eklenebilir.
 - **Yetki:** Makineye açıkça izin verilmeyen her şey yasaktır. Her makine yalnızca kendi servisini değiştirir, elle girilen bağlantılara dokunmaz.
@@ -141,7 +141,7 @@ Adımlar:
 - 41: Makine hesapları ve token
 - 42: Makine izinleri ve onay durumunu okuma
 - 43: Katalog eşitleme, onun izni ve yeni varlık türleri (kuyruk, dış API, uygulama, dosya)
-- 44: `changeguard.yml` biçimi, gönderen ve onayı kontrol eden betik, örnek CI adımı
+- 44: `changeguard.json` biçimi, gönderen ve onayı kontrol eden betik, örnek CI adımı
 
 ## Sonraki
 

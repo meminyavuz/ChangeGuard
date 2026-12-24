@@ -58,4 +58,7 @@
   <Folder Name="/tests/NotificationService.IntegrationTests/">
     <Project Path="tests/NotificationService.IntegrationTests/ChangeGuard.NotificationService.IntegrationTests.csproj" />
   </Folder>
+  <Folder Name="/tests/Scripts.IntegrationTests/">
+    <Project Path="tests/Scripts.IntegrationTests/ChangeGuard.Scripts.IntegrationTests.csproj" />
+  </Folder>
 </Solution>

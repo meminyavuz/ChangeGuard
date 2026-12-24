@@ -89,6 +89,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - `approvals:read`: `GET /api/change-requests/{id}/approval/status` yalnızca durumu döner: `NotStarted`, `Pending`, `Approved`, `Rejected` veya `Cancelled`. Yayın yalnızca `Approved` ise yapılmalıdır. Onaylanmış talep sonradan iptal edilebildiği için durum her seferinde ChangeRequest'e de sorulur (`/api/change-requests/{id}/status`, gateway'den makineye açık değildir); ulaşılamazsa 503.
 - `catalog:sync`: `PUT /api/catalog-sync` bir varlığı ve kullandıklarını (`uses`, tür ve adla) tek istekle bildirir. Varlık yoksa oluşturulur ve sahibi o makine olur (`Asset.ManagedByClientId`); başka makinenin veya elle eklenmiş varlığın eşitlenmesi 409. Admin `PUT /api/assets/{id}/client/{makineId}` ile devreder, `DELETE /api/assets/{id}/client` ile geri alır (`asset.client-changed`). Eşitleme yalnızca makinenin bildirdiği bağlantıları siler (`AssetDependency.DeclaredByClient`), Admin'in eklediğine dokunmaz. Katalogda olmayanlar `missing` içinde döner; eksik varken hiçbir bağlantı silinmez, çünkü adı değişmiş olabilir ve bağlantıyı unutmak riski gizler. Aynı istek tekrar gelirse olay üretilmez.
 - Olaydaki `actor.name` kullanıcıda e-posta, makinede hesap adıdır.
+- CI bağlantısı: `scripts/changeguard.sh` (`sync` ve `check`) ekiplerin reposuna kopyalanır, kullanımı `docs/ci.md`, örnekleri `docs/examples/` içinde. `changeguard.json` varlıkların listesidir ve API isteğiyle aynı biçimdedir. `check` yalnızca `Approved` cevabında başarılıdır, cevap alınamazsa yayın durur. Gizli anahtar ve token komut satırı argümanı olarak verilmez. Testleri (`tests/Scripts.IntegrationTests`) betiği bir Linux kapsayıcısında sahte bir sunucuya karşı çalıştırır. `*.sh` dosyaları `.gitattributes` ile LF kalır, yoksa Windows'ta bozulur.
 - E-posta `Smtp` ayarlarıyla MailKit üzerinden gider; geliştirme dışında şifreli bağlantı (STARTTLS) zorunludur. Yerelde Mailpit hepsini yakalar: http://localhost:8025. Gönderilemezse 503 döner, hiçbir şey kaydedilmez.
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner. Hesap yoksa veya kilitliyse de şifre özeti hesaplanır, cevap süresi hesabı belli etmesin diye.
 - Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
@@ -135,8 +136,8 @@ Tek komutla çalıştırma tamam: Adım 38 (Dockerfile, Compose `apps` profili, 
 
 Şifre sıfırlama tamam: Adım 40 (e-postayla gelen kodla yeni şifre).
 
-Otomatik katalog başladı: Adım 41 (makine hesapları), Adım 42 (makine izinleri, onay durumunu okuma) ve Adım 43 (katalog eşitleme, yeni varlık türleri) tamam. Toplam 355 test geçiyor.
+Otomatik katalog tamam: Adım 41 (makine hesapları), Adım 42 (makine izinleri, onay durumunu okuma), Adım 43 (katalog eşitleme, yeni varlık türleri) ve Adım 44 (CI betiği, tanım dosyası, örnek CI adımı). Toplam 386 test geçiyor.
 
-**Sıradaki: Adım 44, `changeguard.yml` tanım dosyası, CI betiği ve örnek CI adımı** (her gece de çalışmalı, eksik bağlantılar ancak yeni eşitlemede kurulur). Sonra 45 servis başına RabbitMQ kullanıcısı. Ayrıntılar `docs/plan.md` içinde.
+**Sıradaki: Adım 45, servis başına RabbitMQ kullanıcısı.** Ayrıntılar `docs/plan.md` içinde.
 
 Bir adım tamamlandığında bu bölümü güncelle.
