@@ -14,7 +14,7 @@ public class IdentityApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseSetting("ConnectionStrings:IdentityDb", _postgres.GetConnectionString()).UseSetting("Jwt:PrivateKey", Convert.ToBase64String(System.Security.Cryptography.RSA.Create(2048).ExportPkcs8PrivateKey()));
+        builder.UseEnvironment("Testing").UseSetting("ConnectionStrings:IdentityDb", _postgres.GetConnectionString()).UseSetting("Jwt:PrivateKey", Convert.ToBase64String(System.Security.Cryptography.RSA.Create(2048).ExportPkcs8PrivateKey()));
 
     public async Task InitializeAsync()
     {

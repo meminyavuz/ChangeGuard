@@ -1,6 +1,6 @@
 # ChangeGuard
 
-Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an yalnızca Identity Service var.
+Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity ve Catalog servisleri var. Servis planı: `docs/plan.md`.
 Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek geliştiriyor.
 
 ## Çalışma şekli
@@ -35,8 +35,10 @@ docker compose up -d --wait
 dotnet build
 dotnet test
 dotnet run --project src/Services/IdentityService --launch-profile http   # http://localhost:5243
+dotnet run --project src/Services/CatalogService --launch-profile http    # http://localhost:5244
 dotnet ef migrations add <Ad> --project src/Services/IdentityService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef database update --project src/Services/IdentityService
+dotnet ef database update --project src/Services/CatalogService
 ```
 
 ## Mimari kararlar
@@ -48,17 +50,20 @@ dotnet ef database update --project src/Services/IdentityService
 - Roller `Admin` ve `User`, migration ile eklenir. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
 - İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki kayıtlı kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
-- Gizli ayarlar user-secrets içinde: `ConnectionStrings:IdentityDb`, `Jwt:PrivateKey`. Testler bunlara bağlı değildir, kendi veritabanını ve anahtarını üretir.
+- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
 - `Microsoft.Bcl.Cryptography` 10.0.16 bilerek doğrudan eklendi: JwtBearer'ın dolaylı getirdiği 10.0.2'de GHSA-jhxf-6qff-p2jg açığı var. Üst paket düzeltilmiş sürümü isteyene kadar kaldırma.
 
 ## Bilinen eksikler
 
 - Kayıttaki 409 cevabı e-postanın kayıtlı olduğunu belli eder. Güvenlik sıkılaştırma aşamasında ele alınacak.
+- Servisler aynı PostgreSQL kullanıcısını kullanıyor. Güvenlik sıkılaştırma aşamasında servis başına ayrı kullanıcıya geçilecek.
 
 ## Durum (24 Aralık 2026)
 
 Adım 1-11 tamam, son özellik commit'i `6b4fdfa`: health check, PostgreSQL, Identity tabloları, register, login, `/api/auth/me`, GitHub Actions ile CI, rol tabanlı yetkilendirme (RBAC). 20 entegrasyon testi geçiyor.
 
-Sıradaki adım henüz belirlenmedi. Baştaki proje planı repoda yok; servis sırasına karar vermeden önce kullanıcıdan iste.
+Adım 12 (boş Catalog servisi, kendi veritabanı, `/health`) tamam. Toplam 22 test geçiyor.
+
+**Sıradaki: Adım 13, Catalog'da token doğrulama.** Tasarımı henüz onaylanmadı. Servis listesi ve sırası onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
