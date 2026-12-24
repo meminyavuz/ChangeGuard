@@ -1,4 +1,4 @@
-# docker compose up -d --wait                          database, message broker and mailbox for "dotnet run"
+# docker compose up -d --wait                          database, message broker, mailbox and dashboard for "dotnet run"
 # docker compose --profile apps up -d --build --wait  all of the above and every service, on http://localhost:5250
 
 name: changeguard
@@ -16,6 +16,7 @@ x-environment: &environment
   # The services talk to each other without encryption, which they only accept in development.
   ASPNETCORE_ENVIRONMENT: Development
   Jwt__MetadataAddress: http://identity:8080/.well-known/openid-configuration
+  Monitoring__Endpoint: http://dashboard:18889
 
 x-messaging: &messaging
   RabbitMq__Host: rabbitmq
@@ -65,6 +66,16 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+
+  # Shows the way of every request through the services. Open it on http://localhost:18888
+  # It needs no password and forgets everything when it stops, so it is only for local use.
+  dashboard:
+    image: mcr.microsoft.com/aspire/dashboard:17.0.1
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "127.0.0.1:18888:18888"
+      - "127.0.0.1:4317:18889"
 
   identity:
     <<: *service

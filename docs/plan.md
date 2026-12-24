@@ -117,3 +117,12 @@ Adımlar:
 ## Tek komutla çalıştırma
 
 - 38: Bütün servisler Docker'da birlikte açılır, dışarıya yalnızca gateway görünür. CI her değişiklikte imajın derlendiğini kontrol eder.
+
+## İzleme
+
+- **Amaç:** Bir isteğin gateway, servisler, veritabanı ve kuyruk arasındaki yolu tek ekranda görünür.
+- **Araç:** Servisler OpenTelemetry standardıyla iz ve log gönderir, yerelde Aspire Dashboard gösterir. Araç değişirse servis kodu değişmez.
+
+Adımlar:
+
+- 39: Ortak izleme kitaplığı, izin olaylarla taşınması ve izleme ekranı

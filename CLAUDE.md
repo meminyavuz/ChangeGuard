@@ -32,7 +32,7 @@ Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek gel
 Repo kökünden çalıştır. Docker Desktop açık olmalı.
 
 ```powershell
-docker compose up -d --wait                                 # veritabanı, RabbitMQ ve posta kutusu; servisler dotnet run ile
+docker compose up -d --wait                                 # veritabanı, RabbitMQ, posta kutusu ve izleme ekranı; servisler dotnet run ile
 docker compose --profile apps up -d --build --wait         # hepsi ve bütün servisler, http://localhost:5250
 docker compose --profile apps stop                         # hepsini durdurur, veriler kalır
 powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1   # ilk kurulumda ve her yeni migration sonrasında, servisler kapalıyken
@@ -73,7 +73,9 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
 - Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
 - Kapsayıcılar: bütün servisler tek `Dockerfile` ile paketlenir (`SERVICE` argümanı), `apps` profiliyle açılır ve dışarıya yalnızca gateway açıktır. Yalnızca yerel kullanım içindir: servisler birbirine şifresiz bağlandığı için `Development` ortamında çalışır. Bağlantı bilgilerini `scripts/setup-databases.ps1`, Git'e girmeyen `.secrets/` klasörüne yazar; Identity'nin anahtarı user-secrets'tan salt okunur bağlanır. Başlatma komutunda kabuk (`sh`) kullanılmaz, çünkü adında `-` olan ayarları düşürür. Yeni servis eklenince `docker-compose.yml` dosyasına da eklenir.
-- Testlerdeki sahte Identity, token üretimi ve durdurulup açılabilen RabbitMQ (`TestBroker`) ortak: `tests/ChangeGuard.Testing`.
+- İzleme ortak: `src/Shared/ChangeGuard.Monitoring`, her servis `builder.AddMonitoring()` ile kullanır (OpenTelemetry). İzler ve loglar `Monitoring:Endpoint` adresine (OTLP/gRPC) gider; ayar yoksa gönderilmez, geliştirme dışında `https` olmalıdır. Yerelde ekran Aspire Dashboard: http://localhost:18888, şifresizdir ve kapanınca verileri silinir. Ekran kapalıyken servisler çalışmaya devam eder. Metrik toplanmaz.
+- İz kuyrukta kopmasın diye isteğin iz kimliği `OutboxMessages.TraceParent` kolonunda saklanır; `OutboxPublisher` izi oradan sürdürür, dinleyen servise RabbitMQ istemcisi taşır. `/health` istekleri ve arka plandaki saniyelik sorgular izlenmez; SQL ve HTTP istemci logları ekrana gönderilmez, çünkü izlerde zaten vardır.
+- Testlerdeki sahte Identity, token üretimi, durdurulup açılabilen RabbitMQ (`TestBroker`) ve iz toplayıcı (`TestTraces`) ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - Toplu sorgu: `POST /api/assets/dependents/search` (1-500 kimlik), verilen varlıklardan en az birini doğrudan kullananları döner. Catalog'da olmayanlar `missingAssetIds` içinde bildirilir.
@@ -96,6 +98,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Yanlış şifre denemesi kayıtlı hesapta veritabanına yazdığı için birkaç milisaniye daha uzun sürebilir.
 - İstek sınırı sayaçları gateway'in belleğindedir: birden fazla gateway çalışırsa her biri ayrı sayar. Gateway'in önüne başka bir proxy konursa bütün istekler aynı IP'den görünür, o zaman forwarded headers ayarı gerekir.
 - Yerelde servislere gateway'i atlayarak doğrudan da ulaşılabilir. Yayına alırken dışarıya yalnızca gateway açılmalıdır.
+- Gateway, dışarıdan gelen iz kimliğini (`traceparent`) kabul eder: istemci kendi isteğinin izlenmemesini isteyebilir. Denetim kayıtları bundan etkilenmez.
 
 ## Durum (24 Aralık 2026)
 
@@ -117,10 +120,12 @@ API Gateway ilk sürümü tamam: Adım 34 (yönlendirme, token kontrolü), Adım
 
 Planlanan sekiz servisin ilk sürümü hazır.
 
-Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kullanıcısı, değiştirilemeyen denetim kayıtları) ve Adım 37 (e-posta doğrulaması) tamam. Toplam 269 test geçiyor.
+Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kullanıcısı, değiştirilemeyen denetim kayıtları) ve Adım 37 (e-posta doğrulaması) tamam.
 
 Tek komutla çalıştırma tamam: Adım 38 (Dockerfile, Compose `apps` profili, CI'da imaj derleme).
 
-**Sıradaki: Adım 39, izleme** (bir isteğin servisler ve kuyruk arasındaki yolunu tek ekranda görme). Kullanıcı onayladı, henüz başlanmadı. Ondan sonra şifre sıfırlama önerildi. Kalan açıklar "Bilinen eksikler" bölümünde.
+İzleme tamam: Adım 39 (ortak izleme kitaplığı, izin olaylarla taşınması, Aspire Dashboard). Toplam 272 test geçiyor.
+
+**Sıradaki: şifre sıfırlama önerildi**, tasarımı henüz konuşulmadı. Kalan açıklar "Bilinen eksikler" bölümünde.
 
 Bir adım tamamlandığında bu bölümü güncelle.

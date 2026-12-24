@@ -4,12 +4,15 @@ using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
 using ChangeGuard.IdentityService.Infrastructure.Security;
 using ChangeGuard.Messaging;
+using ChangeGuard.Monitoring;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddMonitoring();
 
 var connectionString = builder.Configuration.GetConnectionString("IdentityDb")
     ?? throw new InvalidOperationException("Connection string 'IdentityDb' is missing.");

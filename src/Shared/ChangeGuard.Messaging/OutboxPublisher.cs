@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,7 @@ internal class OutboxPublisher<TDbContext>(
     : BackgroundService
     where TDbContext : DbContext
 {
+    private static readonly ActivitySource Tracing = new("ChangeGuard.Messaging");
     private const int BatchSize = 50;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
@@ -87,6 +89,9 @@ internal class OutboxPublisher<TDbContext>(
             .ToListAsync(cancellationToken);
         foreach (var message in messages)
         {
+            // Continues the trace of the request, which ended before the event is sent.
+            using var step = Tracing.StartActivity(
+                $"outbox {message.Type}", ActivityKind.Internal, parentId: message.TraceParent);
             var properties = new BasicProperties
             {
                 MessageId = message.Id.ToString(),

@@ -2,9 +2,12 @@ using System.Text.Json.Serialization;
 using ChangeGuard.Authentication;
 using ChangeGuard.CatalogService.Infrastructure.Persistence;
 using ChangeGuard.Messaging;
+using ChangeGuard.Monitoring;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddMonitoring();
 
 var connectionString = builder.Configuration.GetConnectionString("CatalogDb")
     ?? throw new InvalidOperationException("Connection string 'CatalogDb' is missing.");

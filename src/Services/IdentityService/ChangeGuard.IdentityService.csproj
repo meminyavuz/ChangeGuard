@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\ChangeGuard.Messaging\ChangeGuard.Messaging.csproj" />
+    <ProjectReference Include="..\..\Shared\ChangeGuard.Monitoring\ChangeGuard.Monitoring.csproj" />
   </ItemGroup>
 
 </Project>

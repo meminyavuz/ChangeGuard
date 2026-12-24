@@ -1,11 +1,14 @@
 using System.Text.Json.Serialization;
 using ChangeGuard.Authentication;
 using ChangeGuard.Messaging;
+using ChangeGuard.Monitoring;
 using ChangeGuard.NotificationService.Application;
 using ChangeGuard.NotificationService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddMonitoring();
 
 var connectionString = builder.Configuration.GetConnectionString("NotificationDb")
     ?? throw new InvalidOperationException("Connection string 'NotificationDb' is missing.");

@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\ChangeGuard.Authentication\ChangeGuard.Authentication.csproj" />
+    <ProjectReference Include="..\..\Shared\ChangeGuard.Monitoring\ChangeGuard.Monitoring.csproj" />
     <ProjectReference Include="..\..\Shared\ChangeGuard.ServiceClients\ChangeGuard.ServiceClients.csproj" />
   </ItemGroup>
 

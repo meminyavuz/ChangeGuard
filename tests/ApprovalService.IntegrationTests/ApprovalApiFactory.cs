@@ -13,6 +13,7 @@ public class ApprovalApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public TestIdentity Identity { get; } = new();
     public FakeServices Others { get; } = new();
+    public TestTraces Traces { get; } = new();
 
     protected virtual int RabbitMqPort => EventTestExtensions.NoBroker;
 
@@ -26,6 +27,7 @@ public class ApprovalApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             .UseBroker(RabbitMqPort)
             .ConfigureTestServices(services =>
             {
+                Traces.Configure(services);
                 services.AddHttpClient("ChangeRequestClient").ConfigurePrimaryHttpMessageHandler(() => Others);
                 services.AddHttpClient("ImpactClient").ConfigurePrimaryHttpMessageHandler(() => Others);
             });

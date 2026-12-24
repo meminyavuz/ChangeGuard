@@ -1,8 +1,11 @@
 using ChangeGuard.ApiGateway;
 using ChangeGuard.Authentication;
+using ChangeGuard.Monitoring;
 using Yarp.ReverseProxy.Transforms;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddMonitoring();
 
 var proxy = builder.Configuration.GetSection("ReverseProxy");
 foreach (var service in proxy.GetSection("Routes").GetChildren().Select(route => route["ClusterId"]).Distinct())

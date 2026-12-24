@@ -2,6 +2,7 @@ using ChangeGuard.NotificationService.Infrastructure.Persistence;
 using ChangeGuard.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ChangeGuard.NotificationService.IntegrationTests;
@@ -11,6 +12,7 @@ public class NotificationApiFactory : WebApplicationFactory<Program>, IAsyncLife
     public TestDatabase Database { get; } = new();
 
     public TestIdentity Identity { get; } = new();
+    public TestTraces Traces { get; } = new();
 
     protected virtual int RabbitMqPort => EventTestExtensions.NoBroker;
 
@@ -19,7 +21,8 @@ public class NotificationApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder
             .UseEnvironment("Testing")
             .UseSetting("ConnectionStrings:NotificationDb", Database.ServiceConnectionString)
-            .UseBroker(RabbitMqPort);
+            .UseBroker(RabbitMqPort)
+            .ConfigureTestServices(Traces.Configure);
         Identity.Configure(builder);
     }
 

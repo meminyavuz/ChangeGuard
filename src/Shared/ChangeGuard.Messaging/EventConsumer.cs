@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
@@ -156,6 +157,7 @@ internal class EventConsumer<THandler>(
         }
         catch (JsonException ex)
         {
+            Activity.Current?.SetStatus(ActivityStatusCode.Error, "The event cannot be read.");
             logger.LogError(
                 ex, "Event {MessageId} ({Type}) cannot be read and is moved to {Queue}.dead.",
                 messageId, delivery.RoutingKey, queue);
@@ -163,6 +165,7 @@ internal class EventConsumer<THandler>(
         }
         catch (Exception ex) when (channel.IsOpen)
         {
+            Activity.Current?.SetStatus(ActivityStatusCode.Error, "The event could not be handled.");
             logger.LogWarning(
                 ex, "Event {MessageId} ({Type}) could not be handled and is tried again.",
                 messageId, delivery.RoutingKey);

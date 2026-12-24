@@ -3,10 +3,13 @@ using ChangeGuard.ApprovalService.Infrastructure.Persistence;
 using ChangeGuard.ApprovalService.Infrastructure.Services;
 using ChangeGuard.Authentication;
 using ChangeGuard.Messaging;
+using ChangeGuard.Monitoring;
 using ChangeGuard.ServiceClients;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddMonitoring();
 
 var connectionString = builder.Configuration.GetConnectionString("ApprovalDb")
     ?? throw new InvalidOperationException("Connection string 'ApprovalDb' is missing.");
