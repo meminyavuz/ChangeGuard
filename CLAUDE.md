@@ -23,7 +23,7 @@ Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek gel
 
 - .NET 10 LTS. SDK `global.json` ile sabit. `net10.0` ile uyumlu 10.x paketleri kullan ve `--version` belirt; sürümsüz `dotnet add package` 11.x seçip hata verir.
 - PostgreSQL 18, Docker Compose ile. Tek sunucu, servis başına ayrı veritabanı.
-- RabbitMQ 4, Docker Compose ile. Şifresi `.env` içinde `RABBITMQ_PASSWORD`.
+- RabbitMQ 4, Docker Compose ile. Yönetici şifresi `.env` içinde `RABBITMQ_PASSWORD`.
 - EF Core + Npgsql, ASP.NET Core Identity, xUnit + Testcontainers.
 - `dotnet-ef` yerel araç olarak `dotnet-tools.json` içinde.
 
@@ -35,7 +35,7 @@ Repo kökünden çalıştır. Docker Desktop açık olmalı.
 docker compose up -d --wait                                 # veritabanı, RabbitMQ, posta kutusu ve izleme ekranı; servisler dotnet run ile
 docker compose --profile apps up -d --build --wait         # hepsi ve bütün servisler, http://localhost:5250
 docker compose --profile apps stop                         # hepsini durdurur, veriler kalır
-powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1   # ilk kurulumda ve her yeni migration sonrasında, servisler kapalıyken
+powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1   # ilk kurulumda, her yeni migration ve messaging değişikliği sonrasında, servisler kapalıyken
 dotnet build
 dotnet test
 dotnet run --project src/Services/IdentityService --launch-profile http   # http://localhost:5243
@@ -66,7 +66,8 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Olaylar ortak: `src/Shared/ChangeGuard.Messaging`. `db.AddEvent(tür, kişi, içerik)` olayı ve işlemi yapanı (`actor`) asıl değişiklikle birlikte `OutboxMessages` tablosuna yazar, arka plandaki `OutboxPublisher` RabbitMQ'daki `changeguard.events` exchange'ine gönderip satırı siler. Olay iki kez gelebilir; dinleyen servis `MessageId` ile tekrarı ayıklamalıdır. RabbitMQ kapalıyken servis çalışmaya devam eder.
 - Olaylar: Identity `role.granted`, `role.revoked`, `password.reset`, `client.created`, `client.secret-renewed`, `client.deleted`; Catalog `asset.created`, `asset.updated` (eski değerlerle), `asset.deleted`, `asset.client-changed`, `dependency.added`, `dependency.removed`; ChangeRequest `change-request.submitted`, `change-request.cancelled`; Onay `approval.started`, `approval.decided`, `approval.completed`. Hiçbir şey değişmediyse olay gönderilmez. Hiç gönderilmemiş taslağın iptali gizli kalır, olay üretmez.
 - Ekip takibi: `GET` / `POST /api/team-subscriptions` ve `DELETE /api/team-subscriptions/{id}`. Herkes yalnızca kendi takibini görür ve siler. Ekip adı düz metindir, büyük/küçük harf fark etmez; tekrarında 409.
-- Olay dinleme ortak: `builder.AddEventConsumer<THandler>(kuyruk, olay türleri)`. Okunamayan olay (`JsonException`) `<kuyruk>.dead` kuyruğuna ayrılır, diğer hatalarda olay 3 saniye sonra yeniden denenir. Kuyruk, dinleyen servis ilk açıldığında oluşur; ondan önceki olaylar o servise ulaşmaz.
+- Olay dinleme ortak: `builder.AddEventConsumer<THandler>(kuyruk)`. Okunamayan olay (`JsonException`) `<kuyruk>.dead` kuyruğuna ayrılır, diğer hatalarda olay 3 saniye sonra yeniden denenir. Kuyruk yoksa servis çalışmaya devam eder ve 3 saniyede bir yeniden dener.
+- RabbitMQ yetkileri: kuyruklar, hangi olayların hangi kuyruğa gittiği ve servis başına yetkiler `messaging/definitions.json` içindedir; `scripts/setup-databases.ps1` yönetici (`changeguard`) olarak yükler. Her servis PostgreSQL ile aynı adlı kullanıcıyla (`identity_service` gibi) bağlanır; ya yalnızca kendi olaylarını gönderir ya da yalnızca kendi kuyruğunu okur, hiçbir şey oluşturamaz veya silemez. `amq.default` için yazma yetkisi verilmez, yoksa servis başka bir kuyruğa doğrudan yazabilir. Yeni olay ön eki, kuyruk veya dinlenen olay türü bu dosyaya ve `tests/Messaging.IntegrationTests` içine eklenir, sonra betik yeniden çalışır; yetkisi olmayan olay outbox'ta kalır ve arkasındakileri bekletir. Dosyadan silinen bağlantı RabbitMQ'dan kendiliğinden silinmez. Testler (`TestBroker`) aynı dosyayı kullanır.
 - Bildirimler: `GET /api/notifications?unreadOnly=` ve `PUT /api/notifications/{id}/read`, herkes yalnızca kendisininkini görür. Onay başlayınca ve sonuçlanınca etkilenen ekipleri takip edenlere, sonuçlanınca ayrıca talebin sahibine gider. Olay ve kullanıcı birlikte benzersizdir, tekrar gelen olay ikinci bildirim oluşturmaz.
 - Denetim: Audit servisi bütün olayları (`#`) dinleyip `AuditEntries` tablosunda saklar; yeni bir olay türü için değişiklik gerekmez. `GET /api/audit-entries?type=&actorId=&from=&to=` yalnızca Admin. Değiştiren veya silen endpoint yoktur.
 - Gateway (`src/Services/ApiGateway`, YARP): yollar `appsettings.json` içindeki `ReverseProxy:Routes`, servis adresleri `ReverseProxy:Clusters` altında. Yeni bir endpoint yolu eklenince buraya da eklenmelidir, yoksa dışarıdan 404 döner. `/.well-known` bilerek yönlendirilmez, servisler onu doğrudan Identity'den alır. Veritabanı ve gizli ayarı yoktur.
@@ -100,7 +101,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 
 ## Bilinen eksikler
 
-- Servisler aynı RabbitMQ kullanıcısını kullanıyor: ele geçirilen bir servis başka bir servisin adına olay gönderebilir.
+- Ele geçirilen bir servis kendi olaylarını uydurabilir (örneğin Approval sahte `approval.completed` gönderebilir), ama başka bir servisinkileri gönderemez.
 - Şifre değişince veya makine hesabı silinince eski token hemen geçersiz olmaz, süresi bitene kadar (en fazla 15 dakika) çalışır.
 - Yanlış şifre denemesi kayıtlı hesapta veritabanına yazdığı için birkaç milisaniye daha uzun sürebilir.
 - İstek sınırı sayaçları gateway'in belleğindedir: birden fazla gateway çalışırsa her biri ayrı sayar. Gateway'in önüne başka bir proxy konursa bütün istekler aynı IP'den görünür, o zaman forwarded headers ayarı gerekir.
@@ -136,8 +137,10 @@ Tek komutla çalıştırma tamam: Adım 38 (Dockerfile, Compose `apps` profili, 
 
 Şifre sıfırlama tamam: Adım 40 (e-postayla gelen kodla yeni şifre).
 
-Otomatik katalog tamam: Adım 41 (makine hesapları), Adım 42 (makine izinleri, onay durumunu okuma), Adım 43 (katalog eşitleme, yeni varlık türleri) ve Adım 44 (CI betiği, tanım dosyası, örnek CI adımı). Toplam 386 test geçiyor.
+Otomatik katalog tamam: Adım 41 (makine hesapları), Adım 42 (makine izinleri, onay durumunu okuma), Adım 43 (katalog eşitleme, yeni varlık türleri) ve Adım 44 (CI betiği, tanım dosyası, örnek CI adımı)..
 
-**Sıradaki: Adım 45, servis başına RabbitMQ kullanıcısı.** Ayrıntılar `docs/plan.md` içinde.
+Servis başına RabbitMQ kullanıcısı tamam: Adım 45 (ayrı kullanıcılar, kuyrukları kurulum betiğinin oluşturması). Toplam 416 test geçiyor.
+
+**Sıradaki: henüz kararlaştırılmadı.** Öneri basit bir web arayüzü; önce tasarımı anlatılıp onay alınır.
 
 Bir adım tamamlandığında bu bölümü güncelle.

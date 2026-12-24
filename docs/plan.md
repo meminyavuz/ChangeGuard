@@ -143,6 +143,6 @@ Adımlar:
 - 43: Katalog eşitleme, onun izni ve yeni varlık türleri (kuyruk, dış API, uygulama, dosya)
 - 44: `changeguard.json` biçimi, gönderen ve onayı kontrol eden betik, örnek CI adımı
 
-## Sonraki
+## Mesajlaşma yetkileri
 
 - 45: Servis başına RabbitMQ kullanıcısı. Servis yalnızca kendi olaylarını gönderir ve kendi kuyruğunu okur.

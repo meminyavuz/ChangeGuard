@@ -18,8 +18,7 @@ builder.Services.AddControllers()
         new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 builder.Services.AddDbContext<NotificationDbContext>(options => options.UseNpgsql(connectionString));
 builder.AddIdentityTokenAuthentication();
-builder.AddEventConsumer<ApprovalEventHandler>(
-    "notification-service", ApprovalEventHandler.Started, ApprovalEventHandler.Completed);
+builder.AddEventConsumer<ApprovalEventHandler>("notification-service");
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<NotificationDbContext>();
 

@@ -24,7 +24,7 @@ public class ApprovalApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             .UseSetting("ConnectionStrings:ApprovalDb", Database.ServiceConnectionString)
             .UseSetting("ChangeRequests:BaseUrl", "https://change-requests.test")
             .UseSetting("Impact:BaseUrl", "https://impact.test")
-            .UseBroker(RabbitMqPort)
+            .UseBroker("approval_service", RabbitMqPort)
             .ConfigureTestServices(services =>
             {
                 Traces.Configure(services);

@@ -64,7 +64,6 @@ public class EventPublishingTests(MessagingApiFactory factory) : IClassFixture<M
         await using (var connection = await factory.Broker.ConnectAsync())
         await using (var channel = await connection.CreateChannelAsync())
         {
-            await channel.ExchangeDeclareAsync("changeguard.events", ExchangeType.Topic, durable: true);
             await channel.QueueDeclareAsync(Queue, durable: true, exclusive: false, autoDelete: false);
             await channel.QueueBindAsync(Queue, "changeguard.events", "approval.*");
         }

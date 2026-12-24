@@ -15,8 +15,8 @@ var connectionString = builder.Configuration.GetConnectionString("AuditDb")
 builder.Services.AddControllers();
 builder.Services.AddDbContext<AuditDbContext>(options => options.UseNpgsql(connectionString));
 builder.AddIdentityTokenAuthentication();
-// "#" means every event of every service.
-builder.AddEventConsumer<AuditEventHandler>("audit-service", "#");
+// Its queue receives every event of every service.
+builder.AddEventConsumer<AuditEventHandler>("audit-service");
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AuditDbContext>();
 

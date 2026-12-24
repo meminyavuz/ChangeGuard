@@ -65,8 +65,6 @@ internal class OutboxPublisher<TDbContext>(
         await using var channel = await connection.CreateChannelAsync(
             new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
             cancellationToken);
-        await channel.ExchangeDeclareAsync(
-            RabbitMqSettings.Exchange, ExchangeType.Topic, durable: true, cancellationToken: cancellationToken);
 
         while (channel.IsOpen)
         {

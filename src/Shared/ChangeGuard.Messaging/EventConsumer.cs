@@ -35,16 +35,19 @@ public interface IEventHandler
 
 public static class EventConsumerExtensions
 {
-    /// <summary>Handles the events of the given types one by one, in the order in which they arrive.</summary>
+    /// <summary>
+    /// Handles the events in the queue one by one, in the order in which they arrive. The queue, its event types
+    /// and the permission to read it are defined in messaging/definitions.json, because services cannot create queues.
+    /// </summary>
     public static void AddEventConsumer<THandler>(
-        this WebApplicationBuilder builder, string queue, params string[] eventTypes)
+        this WebApplicationBuilder builder, string queue)
         where THandler : class, IEventHandler
     {
         var factory = RabbitMqSettings.CreateConnectionFactory(
             builder.Configuration, builder.Environment.ApplicationName);
         builder.Services.AddScoped<THandler>();
         builder.Services.AddHostedService(services => new EventConsumer<THandler>(
-            factory, queue, eventTypes,
+            factory, queue,
             services.GetRequiredService<IServiceScopeFactory>(),
             services.GetRequiredService<ILogger<EventConsumer<THandler>>>()));
     }
@@ -53,7 +56,6 @@ public static class EventConsumerExtensions
 internal class EventConsumer<THandler>(
     ConnectionFactory factory,
     string queue,
-    string[] eventTypes,
     IServiceScopeFactory scopes,
     ILogger<EventConsumer<THandler>> logger) : BackgroundService
     where THandler : class, IEventHandler
@@ -85,7 +87,6 @@ internal class EventConsumer<THandler>(
     {
         await using var connection = await factory.CreateConnectionAsync(cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        await DeclareQueuesAsync(channel, cancellationToken);
         await channel.BasicQosAsync(0, prefetchCount: 1, global: false, cancellationToken);
 
         var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -104,29 +105,6 @@ internal class EventConsumer<THandler>(
         await channel.BasicConsumeAsync(queue, autoAck: false, consumer, cancellationToken);
 
         await disconnected.Task.WaitAsync(cancellationToken);
-    }
-
-    private async Task DeclareQueuesAsync(IChannel channel, CancellationToken cancellationToken)
-    {
-        var deadLetterQueue = $"{queue}.dead";
-        await channel.ExchangeDeclareAsync(
-            RabbitMqSettings.Exchange, ExchangeType.Topic, durable: true, cancellationToken: cancellationToken);
-        await channel.QueueDeclareAsync(
-            deadLetterQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
-        await channel.QueueDeclareAsync(
-            queue, durable: true, exclusive: false, autoDelete: false,
-            new Dictionary<string, object?>
-            {
-                // A rejected event moves to the dead letter queue, where a person can look at it.
-                ["x-dead-letter-exchange"] = "",
-                ["x-dead-letter-routing-key"] = deadLetterQueue
-            },
-            cancellationToken: cancellationToken);
-        foreach (var eventType in eventTypes)
-        {
-            await channel.QueueBindAsync(
-                queue, RabbitMqSettings.Exchange, eventType, cancellationToken: cancellationToken);
-        }
     }
 
     private async Task HandleAsync(

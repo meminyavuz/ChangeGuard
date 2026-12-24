@@ -1,0 +1,36 @@
+{
+  "exchanges": [
+    { "name": "changeguard.events", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    {
+      "name": "notification-service", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-dead-letter-exchange": "", "x-dead-letter-routing-key": "notification-service.dead" }
+    },
+    { "name": "notification-service.dead", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    {
+      "name": "audit-service", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-dead-letter-exchange": "", "x-dead-letter-routing-key": "audit-service.dead" }
+    },
+    { "name": "audit-service.dead", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+  ],
+  "bindings": [
+    { "source": "changeguard.events", "vhost": "/", "destination": "notification-service", "destination_type": "queue", "routing_key": "approval.started", "arguments": {} },
+    { "source": "changeguard.events", "vhost": "/", "destination": "notification-service", "destination_type": "queue", "routing_key": "approval.completed", "arguments": {} },
+    { "source": "changeguard.events", "vhost": "/", "destination": "audit-service", "destination_type": "queue", "routing_key": "#", "arguments": {} }
+  ],
+  "permissions": [
+    { "user": "identity_service", "vhost": "/", "configure": "^$", "write": "^changeguard\\.events$", "read": "^$" },
+    { "user": "catalog_service", "vhost": "/", "configure": "^$", "write": "^changeguard\\.events$", "read": "^$" },
+    { "user": "change_request_service", "vhost": "/", "configure": "^$", "write": "^changeguard\\.events$", "read": "^$" },
+    { "user": "approval_service", "vhost": "/", "configure": "^$", "write": "^changeguard\\.events$", "read": "^$" },
+    { "user": "notification_service", "vhost": "/", "configure": "^$", "write": "^$", "read": "^notification-service$" },
+    { "user": "audit_service", "vhost": "/", "configure": "^$", "write": "^$", "read": "^audit-service$" }
+  ],
+  "topic_permissions": [
+    { "user": "identity_service", "vhost": "/", "exchange": "changeguard.events", "write": "^(role|password|client)\\.", "read": "^$" },
+    { "user": "catalog_service", "vhost": "/", "exchange": "changeguard.events", "write": "^(asset|dependency)\\.", "read": "^$" },
+    { "user": "change_request_service", "vhost": "/", "exchange": "changeguard.events", "write": "^change-request\\.", "read": "^$" },
+    { "user": "approval_service", "vhost": "/", "exchange": "changeguard.events", "write": "^approval\\.", "read": "^$" }
+  ]
+}

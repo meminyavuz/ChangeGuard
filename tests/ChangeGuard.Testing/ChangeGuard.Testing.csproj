@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\database\grant-service.sql" LogicalName="grant-service.sql" />
+    <EmbeddedResource Include="..\..\messaging\definitions.json" LogicalName="definitions.json" />
   </ItemGroup>
 
 </Project>

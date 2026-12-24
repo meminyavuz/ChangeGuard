@@ -21,7 +21,7 @@ public class NotificationApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder
             .UseEnvironment("Testing")
             .UseSetting("ConnectionStrings:NotificationDb", Database.ServiceConnectionString)
-            .UseBroker(RabbitMqPort)
+            .UseBroker("notification_service", RabbitMqPort)
             .ConfigureTestServices(Traces.Configure);
         Identity.Configure(builder);
     }

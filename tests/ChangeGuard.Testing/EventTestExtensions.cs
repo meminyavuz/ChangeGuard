@@ -18,12 +18,13 @@ public static class EventTestExtensions
     public const int NoBroker = 1;
 
     /// <summary>Without a broker the service must keep working, and its events stay in the outbox.</summary>
-    public static IWebHostBuilder UseBroker(this IWebHostBuilder builder, int port = NoBroker) =>
+    public static IWebHostBuilder UseBroker(
+        this IWebHostBuilder builder, string user = "nobody", int port = NoBroker) =>
         builder
             .UseSetting("RabbitMq:Host", "127.0.0.1")
             .UseSetting("RabbitMq:Port", port.ToString())
-            .UseSetting("RabbitMq:UserName", "test")
-            .UseSetting("RabbitMq:Password", "test");
+            .UseSetting("RabbitMq:UserName", user)
+            .UseSetting("RabbitMq:Password", user);
 
     /// <summary>Reads the unsent events that mention the given id, oldest first.</summary>
     public static async Task<OutboxEvent[]> OutboxEventsAsync<TDbContext>(this IServiceProvider services, Guid id)

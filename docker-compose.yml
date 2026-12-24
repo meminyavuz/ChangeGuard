@@ -20,7 +20,6 @@ x-environment: &environment
 
 x-messaging: &messaging
   RabbitMq__Host: rabbitmq
-  RabbitMq__Password: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
 
 x-data-services: &needs-data
   postgres: { condition: service_healthy }

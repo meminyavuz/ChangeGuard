@@ -19,7 +19,7 @@ public class AuditApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder
             .UseEnvironment("Testing")
             .UseSetting("ConnectionStrings:AuditDb", Database.ServiceConnectionString)
-            .UseBroker(RabbitMqPort);
+            .UseBroker("audit_service", RabbitMqPort);
         Identity.Configure(builder);
     }
 

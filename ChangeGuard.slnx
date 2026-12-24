@@ -55,6 +55,9 @@
   <Folder Name="/tests/ImpactService.IntegrationTests/">
     <Project Path="tests/ImpactService.IntegrationTests/ChangeGuard.ImpactService.IntegrationTests.csproj" />
   </Folder>
+  <Folder Name="/tests/Messaging.IntegrationTests/">
+    <Project Path="tests/Messaging.IntegrationTests/ChangeGuard.Messaging.IntegrationTests.csproj" />
+  </Folder>
   <Folder Name="/tests/NotificationService.IntegrationTests/">
     <Project Path="tests/NotificationService.IntegrationTests/ChangeGuard.NotificationService.IntegrationTests.csproj" />
   </Folder>

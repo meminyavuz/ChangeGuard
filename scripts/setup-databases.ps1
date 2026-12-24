@@ -1,5 +1,5 @@
 <#
-Prepares the local databases. Run it once at the start and after every new migration,
+Prepares the local databases and the message broker. Run it once at the start and after every new migration,
 while the services are stopped:
 
     powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1
@@ -7,7 +7,9 @@ while the services are stopped:
 - Applies the migrations as the PostgreSQL admin.
 - Gives every service its own role, which can only use the tables of its own database.
   The Audit Service can add and read entries, but not change or delete them.
-- Creates new passwords for these roles on every run and stores them in user-secrets
+- Creates the queues, and gives every service its own RabbitMQ user, which can only send
+  its own events or read its own queue. See messaging/definitions.json.
+- Creates new passwords for these roles and users on every run and stores them in user-secrets
   and, for the containers, in the .secrets folder, which Git ignores.
 #>
 param(
@@ -59,8 +61,9 @@ function Invoke-Sql([string]$Database, [string]$Sql, [string[]]$Variables = @())
 }
 
 $adminPassword = (Read-EnvValue "POSTGRES_PASSWORD") -replace "'", "''"
-$brokerPassword = Read-EnvValue "RABBITMQ_PASSWORD"
 $grants = Get-Content "database/grant-service.sql" -Raw
+$broker = Get-Content "messaging/definitions.json" -Raw | ConvertFrom-Json
+$brokerUsers = @()
 
 docker compose up -d --wait
 Assert-Success "docker compose up"
@@ -75,14 +78,20 @@ foreach ($service in $services) {
     $project = "src/Services/$($service.Name)Service"
     $role = $service.Role
     $password = New-Password
+    $brokerPassword = New-Password
+    # The service has the same name in PostgreSQL and in RabbitMQ.
+    $brokerUsers += @{ name = $role; password = $brokerPassword; tags = "" }
     $address = "Host=localhost;Port=$Port;Database=$($service.Database)"
 
     Set-Secret $project "RabbitMq:Password" $brokerPassword
     Set-Secret $project "ConnectionStrings:$($service.Name)Db" "$address;Username=$role;Password=$password"
 
     # Containers reach the database under another address than "dotnet run" does.
-    $variable = "ConnectionStrings__$($service.Name)Db=Host=postgres;Database=$($service.Database);Username=$role;Password=$password"
-    Set-Content ".secrets/$($service.Name.ToLowerInvariant()).env" $variable -Encoding Ascii
+    $variables = @(
+        "ConnectionStrings__$($service.Name)Db=Host=postgres;Database=$($service.Database);Username=$role;Password=$password"
+        "RabbitMq__Password=$brokerPassword"
+    )
+    Set-Content ".secrets/$($service.Name.ToLowerInvariant()).env" $variables -Encoding Ascii
 
     dotnet ef database update --no-build --project $project --connection "$address;Username=changeguard;Password='$adminPassword'" | Out-Null
     Assert-Success "The migration of $($service.Name)"
@@ -96,5 +105,11 @@ ALTER ROLE $role LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '$password';
 
     Write-Host "$($service.Name): ready"
 }
+
+# Like the SQL, this goes through standard input. With "-q", rabbitmqctl cannot read it.
+$broker | Add-Member "users" $brokerUsers
+$broker | ConvertTo-Json -Depth 10 -Compress | docker compose exec -T rabbitmq rabbitmqctl import_definitions | Out-Null
+Assert-Success "Preparing RabbitMQ"
+Write-Host "RabbitMQ: ready"
 
 Write-Host "Done."
