@@ -10,7 +10,9 @@ public enum RiskLevel
 
 public enum ApprovalStatus
 {
-    Pending
+    Pending,
+    Approved,
+    Rejected
 }
 
 public record AffectedAsset(Guid Id, string Name, string Type, string OwnerTeam, int Level);
@@ -26,6 +28,8 @@ public record ImpactSnapshot(
 
 public class Approval
 {
+    private readonly List<ApprovalDecision> _decisions = [];
+
     public Guid Id { get; private set; }
     public Guid ChangeRequestId { get; private set; }
     public string Title { get; private set; } = string.Empty;
@@ -33,11 +37,14 @@ public class Approval
     public string RequesterEmail { get; private set; } = string.Empty;
     public RiskLevel Risk { get; private set; }
     public int RequiredApprovals { get; private set; }
+    public int ApprovalCount { get; private set; }
     public ApprovalStatus Status { get; private set; }
     public Guid StartedById { get; private set; }
     public string StartedByEmail { get; private set; } = string.Empty;
     public DateTimeOffset StartedAt { get; private set; }
+    public DateTimeOffset? CompletedAt { get; private set; }
     public ImpactSnapshot Impact { get; private set; } = null!;
+    public IReadOnlyCollection<ApprovalDecision> Decisions => _decisions;
 
     private Approval()
     {
@@ -59,5 +66,48 @@ public class Approval
         StartedById = startedById;
         StartedByEmail = startedByEmail;
         StartedAt = DateTimeOffset.UtcNow;
+    }
+
+    public void Approve(Guid approverId, string approverEmail, string? comment)
+    {
+        AddDecision(approverId, approverEmail, DecisionOutcome.Approved, comment);
+        ApprovalCount++;
+        if (ApprovalCount >= RequiredApprovals)
+        {
+            Complete(ApprovalStatus.Approved);
+        }
+    }
+
+    public void Reject(Guid approverId, string approverEmail, string reason)
+    {
+        AddDecision(approverId, approverEmail, DecisionOutcome.Rejected, reason);
+        Complete(ApprovalStatus.Rejected);
+    }
+
+    private void AddDecision(Guid approverId, string approverEmail, DecisionOutcome outcome, string? comment)
+    {
+        if (approverId == RequesterId)
+        {
+            throw new InvalidStateException("The requester cannot decide on their own change request.");
+        }
+
+        if (Status != ApprovalStatus.Pending)
+        {
+            throw new InvalidStateException("The result is final.");
+        }
+
+        if (_decisions.Any(d => d.ApproverId == approverId))
+        {
+            throw new InvalidStateException("You have already decided on this change request.");
+        }
+
+        comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        _decisions.Add(new ApprovalDecision(approverId, approverEmail, outcome, comment));
+    }
+
+    private void Complete(ApprovalStatus status)
+    {
+        Status = status;
+        CompletedAt = DateTimeOffset.UtcNow;
     }
 }

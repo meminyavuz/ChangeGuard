@@ -10,8 +10,8 @@ Kurumsal sistemlerde bir değişiklik yapılmadan önce neleri etkileyeceğini, 
 | 2 | Katalog | Hangi sistemler ve veriler var, kim kime bağlı? | İlk sürümü hazır |
 | 3 | Değişiklik Talebi | Kim, neyi, neden değiştirmek istiyor? | İlk sürümü hazır |
 | 4 | Etki Analizi | Bu değişiklik neleri etkiler, ne kadar riskli? | İlk sürümü hazır |
-| 5 | Onay | Kim onaylamalı, onayladı mı? | Sırada |
-| 6 | Bildirim | Etkilenen ekiplere kim haber verecek? | |
+| 5 | Onay | Kim onaylamalı, onayladı mı? | İlk sürümü hazır |
+| 6 | Bildirim | Etkilenen ekiplere kim haber verecek? | Sırada |
 | 7 | Denetim Kaydı | Kim, ne zaman, ne yaptı? | |
 | 8 | API Gateway | Dışarıdan gelen istek hangi servise gidecek? | |
 

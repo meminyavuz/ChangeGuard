@@ -21,14 +21,16 @@ public class FakeServices : HttpMessageHandler
     }
 
     public void SetChangeRequest(Guid id, string ownerEmail, string status) =>
-        SetChangeRequest(id, _ => Task.FromResult(Json(new
-        {
-            id,
-            title = "Drop Fax column",
-            ownerId = TestIdentity.UserId(ownerEmail),
-            ownerEmail,
-            status
-        })));
+        SetChangeRequest(id, _ => Task.FromResult(ChangeRequest(id, ownerEmail, status)));
+
+    public static HttpResponseMessage ChangeRequest(Guid id, string ownerEmail, string status) => Json(new
+    {
+        id,
+        title = "Drop Fax column",
+        ownerId = TestIdentity.UserId(ownerEmail),
+        ownerEmail,
+        status
+    });
 
     public void SetChangeRequest(Guid id, Func<CancellationToken, Task<HttpResponseMessage>> response) =>
         _responses[$"change-requests.test/api/change-requests/{id}"] = response;

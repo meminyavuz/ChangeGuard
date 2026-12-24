@@ -5,11 +5,19 @@ using ChangeGuard.ApprovalService.Infrastructure.Persistence;
 using ChangeGuard.ApprovalService.Infrastructure.Services;
 using ChangeGuard.ServiceClients;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace ChangeGuard.ApprovalService.Controllers;
+
+public record ApproveRequest([StringLength(ApprovalDecision.CommentMaxLength)] string? Comment);
+
+public record RejectRequest([Required, StringLength(ApprovalDecision.CommentMaxLength)] string Reason);
+
+public record DecisionResponse(
+    Guid ApproverId, string ApproverEmail, DecisionOutcome Outcome, string? Comment, DateTimeOffset DecidedAt);
 
 public record ApprovalResponse(
     Guid ChangeRequestId,
@@ -18,10 +26,13 @@ public record ApprovalResponse(
     string RequesterEmail,
     RiskLevel Risk,
     int RequiredApprovals,
+    int ApprovalCount,
     ApprovalStatus Status,
     Guid StartedById,
     string StartedByEmail,
     DateTimeOffset StartedAt,
+    DateTimeOffset? CompletedAt,
+    IReadOnlyList<DecisionResponse> Decisions,
     int AffectedAssetCount,
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
@@ -33,6 +44,7 @@ public record ApprovalSummaryResponse(
     string RequesterEmail,
     RiskLevel Risk,
     int RequiredApprovals,
+    int ApprovalCount,
     ApprovalStatus Status,
     DateTimeOffset StartedAt);
 
@@ -67,7 +79,8 @@ public class ApprovalsController(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(a => new ApprovalSummaryResponse(
-                a.ChangeRequestId, a.Title, a.RequesterEmail, a.Risk, a.RequiredApprovals, a.Status, a.StartedAt))
+                a.ChangeRequestId, a.Title, a.RequesterEmail, a.Risk, a.RequiredApprovals, a.ApprovalCount, a.Status,
+                a.StartedAt))
             .ToListAsync();
 
         return new ApprovalPageResponse(items, page, pageSize, totalCount);
@@ -76,7 +89,7 @@ public class ApprovalsController(
     [HttpGet("change-requests/{changeRequestId:guid}/approval")]
     public async Task<ActionResult<ApprovalResponse>> Get(Guid changeRequestId)
     {
-        var approval = await db.Approvals.AsNoTracking()
+        var approval = await db.Approvals.AsNoTracking().Include(a => a.Decisions)
             .SingleOrDefaultAsync(a => a.ChangeRequestId == changeRequestId);
         return approval is null ? NotFound() : ToResponse(approval);
     }
@@ -124,9 +137,7 @@ public class ApprovalsController(
         catch (ServiceUnavailableException ex)
         {
             logger.LogWarning(ex, "Could not start the approval of change request {ChangeRequestId}.", changeRequestId);
-            return Problem(
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                detail: "Another service did not answer. Nothing was saved; try again later.");
+            return ServiceUnavailable();
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
         {
@@ -137,6 +148,70 @@ public class ApprovalsController(
         }
     }
 
+    [Authorize(Roles = ApproverRole)]
+    [HttpPost("change-requests/{changeRequestId:guid}/approval/approve")]
+    public Task<IActionResult> Approve(
+        Guid changeRequestId, ApproveRequest? request, CancellationToken cancellationToken) =>
+        Decide(changeRequestId, a => a.Approve(UserId, UserEmail, request?.Comment), cancellationToken);
+
+    [Authorize(Roles = ApproverRole)]
+    [HttpPost("change-requests/{changeRequestId:guid}/approval/reject")]
+    public Task<IActionResult> Reject(
+        Guid changeRequestId, RejectRequest request, CancellationToken cancellationToken) =>
+        Decide(changeRequestId, a => a.Reject(UserId, UserEmail, request.Reason), cancellationToken);
+
+    private async Task<IActionResult> Decide(
+        Guid changeRequestId, Action<Approval> decide, CancellationToken cancellationToken)
+    {
+        var approval = await db.Approvals.Include(a => a.Decisions)
+            .SingleOrDefaultAsync(a => a.ChangeRequestId == changeRequestId, cancellationToken);
+        if (approval is null)
+        {
+            return NotFound();
+        }
+
+        if (approval.RequesterId == UserId)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            decide(approval);
+
+            // The request may have been cancelled after the approval was started.
+            var accessToken = (await HttpContext.GetTokenAsync("access_token"))!;
+            var changeRequest = await changeRequests.FindAsync(changeRequestId, accessToken, cancellationToken);
+            if (changeRequest is not { IsSubmitted: true })
+            {
+                return ConflictProblem("The change request is no longer submitted.");
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return Ok(ToResponse(approval));
+        }
+        catch (InvalidStateException ex)
+        {
+            return ConflictProblem(ex.Message);
+        }
+        catch (ServiceUnavailableException ex)
+        {
+            logger.LogWarning(ex, "Could not check change request {ChangeRequestId}.", changeRequestId);
+            return ServiceUnavailable();
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation
+        })
+        {
+            return ConflictProblem("Someone else decided at the same time. Reload the approval and try again.");
+        }
+    }
+
+    private ObjectResult ServiceUnavailable() => Problem(
+        statusCode: StatusCodes.Status503ServiceUnavailable,
+        detail: "Another service did not answer. Nothing was saved; try again later.");
+
     private ObjectResult AlreadyStarted() =>
         ConflictProblem("The approval of this change request has already been started.");
 
@@ -144,7 +219,10 @@ public class ApprovalsController(
         Problem(statusCode: StatusCodes.Status409Conflict, detail: detail);
 
     private static ApprovalResponse ToResponse(Approval a) => new(
-        a.ChangeRequestId, a.Title, a.RequesterId, a.RequesterEmail, a.Risk, a.RequiredApprovals, a.Status,
-        a.StartedById, a.StartedByEmail, a.StartedAt,
+        a.ChangeRequestId, a.Title, a.RequesterId, a.RequesterEmail, a.Risk, a.RequiredApprovals, a.ApprovalCount, a.Status,
+        a.StartedById, a.StartedByEmail, a.StartedAt, a.CompletedAt,
+        [.. a.Decisions
+            .OrderBy(d => d.DecidedAt)
+            .Select(d => new DecisionResponse(d.ApproverId, d.ApproverEmail, d.Outcome, d.Comment, d.DecidedAt))],
         a.Impact.AffectedAssetCount, a.Impact.AffectedTeamCount, a.Impact.AffectedAssets, a.Impact.MissingAssets);
 }

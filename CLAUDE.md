@@ -59,6 +59,7 @@ dotnet ef database update --project src/Services/ApprovalService
 - Impact servisinin veritabanı ve gizli ayarı yoktur. `/health` yalnızca servisin kendisini gösterir, bağlı servisleri kontrol etmez.
 - `GET /api/change-requests/{id}/impact`: talepteki varlıklardan başlayıp Catalog'a kat kat sorar, sonucu saklamaz. Risk: etkilenen yoksa `Low`; en fazla 5 varlık ve tek ekip `Medium`; fazlası `High`; seçilen varlık Catalog'dan silinmişse ve sonuç zaten `High` değilse `Unknown`. Analiz en fazla 15 saniye (`Analysis:TimeoutSeconds`); eksik sonuç yerine 503 döner.
 - `POST /api/change-requests/{id}/approval` onayı başlatır (talebin sahibi veya Approver); o anki etki `jsonb` kolonunda saklanır. Talep başına tek onay kaydı vardır. Impact çağrısının sınırı 20 saniyedir, çünkü analiz 15 saniye sürebilir.
+- Karar: `POST /api/change-requests/{id}/approval/approve` ve `/reject` (gerekçe zorunlu), yalnızca Approver ve talebin sahibi olmayan (403). Low ve Medium 1, High ve Unknown 2 onay ister; tek ret reddeder. Kurallar `Approval` sınıfındadır, ihlali 409. Her kararda talebin hâlâ gönderilmiş olduğu ChangeRequest'e sorulur. Eşzamanlı kararlardan biri 409 alır, tekrar denenir.
 - Testlerdeki sahte Identity ve token üretimi ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
@@ -88,8 +89,8 @@ ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, to
 
 Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu), Adım 22 (servis iskeleti), Adım 23 (zincir ve risk hesabı).
 
-Onay: Adım 24 (Identity'ye `Approver` rolü), Adım 25 (servis iskeleti, veritabanı) ve Adım 26 (onay başlatma) tamam. Toplam 146 test geçiyor.
+Onay ilk sürümü tamam: Adım 24 (Identity'ye `Approver` rolü), Adım 25 (servis iskeleti, veritabanı), Adım 26 (onay başlatma), Adım 27 (onaylama ve reddetme). Toplam 161 test geçiyor.
 
-**Sıradaki: Adım 27, onaylama ve reddetme.** Kapsam ve adımlar onaylandı: `docs/plan.md`.
+**Sıradaki: 6. servis, Bildirim.** Kapsamı henüz konuşulmadı. Mesaj kuyruğu (servisler arası olaylar) ve bildirimin hangi yolla gönderileceği kullanıcıya sorulacak. Servis listesi ve sırası onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.

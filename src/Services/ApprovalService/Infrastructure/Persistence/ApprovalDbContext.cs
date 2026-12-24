@@ -25,6 +25,20 @@ public class ApprovalDbContext(DbContextOptions<ApprovalDbContext> options) : Db
                     json => JsonSerializer.Deserialize<ImpactSnapshot>(json, JsonSerializerOptions.Web)!);
             approval.HasIndex(a => a.ChangeRequestId).IsUnique();
             approval.HasIndex(a => new { a.Status, a.StartedAt });
+            approval.HasMany(a => a.Decisions).WithOne().HasForeignKey(d => d.ApprovalId);
+            // Every decision updates the approval row, which changes the hidden xmin column,
+            // so two simultaneous decisions cannot both be based on the same count.
+            approval.Property<uint>("Version").IsRowVersion();
+        });
+
+        builder.Entity<ApprovalDecision>(decision =>
+        {
+            decision.ToTable("ApprovalDecisions");
+            decision.HasKey(d => new { d.ApprovalId, d.ApproverId });
+            decision.Property(d => d.ApproverId).ValueGeneratedNever();
+            decision.Property(d => d.ApproverEmail).HasMaxLength(256);
+            decision.Property(d => d.Outcome).HasConversion<string>().HasMaxLength(20);
+            decision.Property(d => d.Comment).HasMaxLength(ApprovalDecision.CommentMaxLength);
         });
     }
 }
