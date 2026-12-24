@@ -4,6 +4,9 @@
   <Folder Name="/src/Services/ApprovalService/">
     <Project Path="src/Services/ApprovalService/ChangeGuard.ApprovalService.csproj" />
   </Folder>
+  <Folder Name="/src/Services/AuditService/">
+    <Project Path="src/Services/AuditService/ChangeGuard.AuditService.csproj" />
+  </Folder>
   <Folder Name="/src/Services/CatalogService/">
     <Project Path="src/Services/CatalogService/ChangeGuard.CatalogService.csproj" />
   </Folder>
@@ -29,6 +32,9 @@
   </Folder>
   <Folder Name="/tests/ApprovalService.IntegrationTests/">
     <Project Path="tests/ApprovalService.IntegrationTests/ChangeGuard.ApprovalService.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/AuditService.IntegrationTests/">
+    <Project Path="tests/AuditService.IntegrationTests/ChangeGuard.AuditService.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tests/CatalogService.IntegrationTests/">
     <Project Path="tests/CatalogService.IntegrationTests/ChangeGuard.CatalogService.IntegrationTests.csproj" />

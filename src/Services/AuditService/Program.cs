@@ -1,0 +1,28 @@
+using ChangeGuard.AuditService.Application;
+using ChangeGuard.AuditService.Infrastructure.Persistence;
+using ChangeGuard.Authentication;
+using ChangeGuard.Messaging;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("AuditDb")
+    ?? throw new InvalidOperationException("Connection string 'AuditDb' is missing.");
+
+builder.Services.AddControllers();
+builder.Services.AddDbContext<AuditDbContext>(options => options.UseNpgsql(connectionString));
+builder.AddIdentityTokenAuthentication();
+// "#" means every event of every service.
+builder.AddEventConsumer<AuditEventHandler>("audit-service", "#");
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<AuditDbContext>();
+
+var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
+
+app.Run();

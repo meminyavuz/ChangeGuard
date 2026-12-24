@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
 using Testcontainers.RabbitMq;
 
 namespace ChangeGuard.Testing;
@@ -26,6 +29,34 @@ public sealed class TestBroker : IAsyncDisposable
 
     public Task<IConnection> ConnectAsync() =>
         new ConnectionFactory { Uri = new Uri(_container.GetConnectionString()) }.CreateConnectionAsync();
+
+    /// <summary>Publishes an event as another service would. A string body is sent as it is.</summary>
+    public async Task PublishAsync(string type, object body, Guid? id = null, DateTimeOffset? occurredAt = null)
+    {
+        await using var connection = await ConnectAsync();
+        await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true));
+        await channel.ExchangeDeclareAsync("changeguard.events", ExchangeType.Topic, durable: true);
+        var properties = new BasicProperties
+        {
+            MessageId = (id ?? Guid.NewGuid()).ToString(),
+            Timestamp = new AmqpTimestamp((occurredAt ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds()),
+            Persistent = true
+        };
+        var bytes = Encoding.UTF8.GetBytes(body as string ?? JsonSerializer.Serialize(body));
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                // Mandatory: fails until the service has created and bound its queue.
+                await channel.BasicPublishAsync("changeguard.events", type, mandatory: true, properties, bytes);
+                return;
+            }
+            catch (PublishException) when (attempt < 100)
+            {
+                await Task.Delay(100);
+            }
+        }
+    }
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();
 

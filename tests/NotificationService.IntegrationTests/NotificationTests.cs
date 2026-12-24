@@ -1,13 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
-using System.Text.Json;
 using ChangeGuard.NotificationService.Infrastructure.Persistence;
 using ChangeGuard.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using RabbitMQ.Client;
-using RabbitMQ.Client.Exceptions;
 
 namespace ChangeGuard.NotificationService.IntegrationTests;
 
@@ -70,32 +66,7 @@ public class NotificationTests(MessagingApiFactory factory) : IClassFixture<Mess
         affectedTeams = teams
     };
 
-    private async Task Publish(string type, object body, Guid? id = null)
-    {
-        await using var connection = await factory.Broker.ConnectAsync();
-        await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true));
-        await channel.ExchangeDeclareAsync("changeguard.events", ExchangeType.Topic, durable: true);
-        var properties = new BasicProperties
-        {
-            MessageId = (id ?? Guid.NewGuid()).ToString(),
-            Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
-            Persistent = true
-        };
-        var bytes = Encoding.UTF8.GetBytes(body as string ?? JsonSerializer.Serialize(body));
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                // Mandatory: fails until the service has created and bound its queue.
-                await channel.BasicPublishAsync("changeguard.events", type, mandatory: true, properties, bytes);
-                return;
-            }
-            catch (PublishException) when (attempt < 100)
-            {
-                await Task.Delay(100);
-            }
-        }
-    }
+    private Task Publish(string type, object body, Guid? id = null) => factory.Broker.PublishAsync(type, body, id);
 
     private static async Task<PageResponse> List(HttpClient client, string query = "") =>
         (await client.GetFromJsonAsync<PageResponse>(Url + query))!;
