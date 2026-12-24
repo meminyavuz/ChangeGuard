@@ -43,3 +43,18 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 - 17: Taslak açma, düzenleme ve listeleme
 - 18: Taslağa varlık ekleme
 - 19: Gönderme ve iptal
+
+## Etki Analizi, ilk sürüm
+
+- **Soru:** `GET /api/change-requests/{id}/impact`. Talepteki varlıkları doğrudan veya dolaylı kullanan bütün varlıkları, kaçıncı katta olduklarını ve risk seviyesini döner.
+- **Zincir:** Servis, Katalog'a kat kat "bunları kim kullanıyor?" diye toplu sorar. Her varlığa bir kez bakar, döngüler sorun olmaz.
+- **Risk:** Etkilenen yoksa Düşük. En fazla 5 varlık ve hepsi tek ekipteyse Orta. 5'ten fazla varlık veya birden fazla ekip varsa Yüksek.
+- **Sonuç saklanmaz**, her istekte hesaplanır; servisin veritabanı yoktur. Onaylayanın gördüğü sonucu saklamak Onay servisinde konuşulacak.
+- **Yetki:** Sorular kullanıcının token'ıyla sorulur; talebi göremeyen analizini de göremez. Bir servis cevap vermezse eksik sonuç yerine 503 döner.
+
+Adımlar (her birinin tasarımı ayrıca onaylanır):
+
+- 20: Token doğrulamayı ortak kitaplığa taşıma
+- 21: Katalog'a toplu "kim kullanıyor?" sorgusu
+- 22: Etki Analizi servisinin iskeleti
+- 23: Zinciri takip etme ve risk hesabı

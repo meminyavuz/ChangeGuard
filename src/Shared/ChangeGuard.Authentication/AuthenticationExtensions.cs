@@ -1,0 +1,41 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
+
+namespace ChangeGuard.Authentication;
+
+public static class AuthenticationExtensions
+{
+    /// <summary>
+    /// Accepts tokens issued by the Identity Service and requires one on every endpoint
+    /// that does not explicitly allow anonymous access.
+    /// </summary>
+    public static void AddIdentityTokenAuthentication(this WebApplicationBuilder builder)
+    {
+        var metadataAddress = builder.Configuration["Jwt:MetadataAddress"]
+            ?? throw new InvalidOperationException("Setting 'Jwt:MetadataAddress' is missing.");
+
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                // The signing keys are downloaded from the Identity Service and cached.
+                options.MetadataAddress = metadataAddress;
+                options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = "changeguard-identity",
+                    ValidAudience = "changeguard",
+                    RoleClaimType = "role",
+                    ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+                    ClockSkew = TimeSpan.FromSeconds(30)
+                };
+            });
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    }
+}

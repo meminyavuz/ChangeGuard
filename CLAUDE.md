@@ -51,7 +51,7 @@ dotnet ef database update --project src/Services/ChangeRequestService
 - JWT RS256 ile imzalanır: yalnızca Identity token üretir, diğer servisler açık anahtarla doğrular. Ömür 15 dakika, refresh token yok.
 - Identity açık anahtarını `/.well-known/openid-configuration` ve `/.well-known/jwks.json` ile yayınlar. Diğer servisler `Jwt:MetadataAddress` ayarındaki adresten alıp önbellekte tutar.
 - Catalog ve ChangeRequest'te her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
-- Token doğrulama kodu servislere bilerek kopyalandı. Dördüncü serviste de gerekirse ortak kütüphane yeniden konuşulur.
+- Token doğrulama ve "her endpoint token ister" kuralı ortak kitaplıkta: `src/Shared/ChangeGuard.Authentication`. Identity dışındaki servisler `builder.AddIdentityTokenAuthentication()` ile kullanır. Ortak kitaplığa iş kuralı veya veri modeli konmaz.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - Değişiklik talepleri `/api/change-requests` altında. Sahibin kimliği ve e-postası token'dan alınıp saklanır. Gönderilmemiş talebi yalnızca sahibi görür (Admin dahil başkasına 404); gönderileni herkes görür ama yalnızca sahibi değiştirir (403).
@@ -77,6 +77,8 @@ Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 1
 
 ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, token doğrulama), Adım 17 (taslak açma, düzenleme, listeleme), Adım 18 (taslağa varlık ekleme), Adım 19 (gönderme ve iptal). Toplam 90 test geçiyor.
 
-**Sıradaki: 4. servis, Etki Analizi.** Kapsamı ve adımları henüz konuşulmadı; ortak token doğrulama kütüphanesi de burada yeniden konuşulacak. Servis listesi ve sırası onaylandı: `docs/plan.md`.
+Adım 20 (token doğrulamayı ortak kitaplığa taşıma) tamam.
+
+**Sıradaki: Adım 21, Catalog'a toplu "kim kullanıyor?" sorgusu.** Tasarımı henüz onaylanmadı. Etki Analizi servisinin kapsamı ve adımları onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.

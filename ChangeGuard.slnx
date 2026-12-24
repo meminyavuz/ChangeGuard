@@ -10,6 +10,9 @@
   <Folder Name="/src/Services/IdentityService/">
     <Project Path="src/Services/IdentityService/ChangeGuard.IdentityService.csproj" />
   </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/ChangeGuard.Authentication/ChangeGuard.Authentication.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/CatalogService.IntegrationTests/">
     <Project Path="tests/CatalogService.IntegrationTests/ChangeGuard.CatalogService.IntegrationTests.csproj" />
