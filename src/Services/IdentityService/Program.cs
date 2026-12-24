@@ -1,8 +1,16 @@
+using ChangeGuard.IdentityService.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("IdentityDb")
+    ?? throw new InvalidOperationException("Connection string 'IdentityDb' is missing.");
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
+builder.Services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<IdentityDbContext>();
 
 var app = builder.Build();
 
