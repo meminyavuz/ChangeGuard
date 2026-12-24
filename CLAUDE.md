@@ -1,6 +1,6 @@
 # ChangeGuard
 
-Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity, Catalog, ChangeRequest ve Impact (Etki Analizi) servisleri var. Servis planı: `docs/plan.md`.
+Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity, Catalog, ChangeRequest, Impact (Etki Analizi) ve Approval (Onay) servisleri var. Servis planı: `docs/plan.md`.
 Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek geliştiriyor.
 
 ## Çalışma şekli
@@ -38,11 +38,13 @@ dotnet run --project src/Services/IdentityService --launch-profile http   # http
 dotnet run --project src/Services/CatalogService --launch-profile http    # http://localhost:5244
 dotnet run --project src/Services/ChangeRequestService --launch-profile http   # http://localhost:5245
 dotnet run --project src/Services/ImpactService --launch-profile http     # http://localhost:5246
+dotnet run --project src/Services/ApprovalService --launch-profile http   # http://localhost:5247
 dotnet ef migrations add <Ad> --project src/Services/IdentityService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef database update --project src/Services/IdentityService
 dotnet ef database update --project src/Services/CatalogService
 dotnet ef database update --project src/Services/ChangeRequestService
+dotnet ef database update --project src/Services/ApprovalService
 ```
 
 ## Mimari kararlar
@@ -66,7 +68,7 @@ dotnet ef database update --project src/Services/ChangeRequestService
 - Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
 - İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki kayıtlı kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
-- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
+- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`, Approval için `ConnectionStrings:ApprovalDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
 - `Microsoft.Bcl.Cryptography` 10.0.16 bilerek doğrudan eklendi: JwtBearer'ın dolaylı getirdiği 10.0.2'de GHSA-jhxf-6qff-p2jg açığı var. Üst paket düzeltilmiş sürümü isteyene kadar kaldırma.
 
 ## Bilinen eksikler
@@ -84,8 +86,8 @@ ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, to
 
 Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu), Adım 22 (servis iskeleti), Adım 23 (zincir ve risk hesabı).
 
-Onay: Adım 24 (Identity'ye `Approver` rolü) tamam. Toplam 120 test geçiyor.
+Onay: Adım 24 (Identity'ye `Approver` rolü) ve Adım 25 (servis iskeleti, veritabanı) tamam. Toplam 127 test geçiyor.
 
-**Sıradaki: Adım 25, Onay servisinin iskeleti ve veritabanı.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
+**Sıradaki: Adım 26, onay başlatma, risk ve etkilenenleri kaydetme.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
