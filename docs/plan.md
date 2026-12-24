@@ -13,7 +13,7 @@ Kurumsal sistemlerde bir değişiklik yapılmadan önce neleri etkileyeceğini, 
 | 5 | Onay | Kim onaylamalı, onayladı mı? | İlk sürümü hazır |
 | 6 | Bildirim | Etkilenen ekiplere kim haber verecek? | İlk sürümü hazır |
 | 7 | Denetim Kaydı | Kim, ne zaman, ne yaptı? | İlk sürümü hazır |
-| 8 | API Gateway | Dışarıdan gelen istek hangi servise gidecek? | Sırada |
+| 8 | API Gateway | Dışarıdan gelen istek hangi servise gidecek? | İlk sürümü hazır |
 
 Sıra bağımlılığa göredir: her servis öncekilerin bilgisini kullanır. İlk 4 servis bitince projenin ana fikri çalışır.
 
@@ -97,3 +97,14 @@ Adımlar:
 
 - 32: Identity, Katalog, Değişiklik Talebi ve Onay servislerinin eksik olayları
 - 33: Denetim servisi: olayları saklama ve sorgulama
+
+## API Gateway, ilk sürüm
+
+- **Tek adres:** Dışarıdan gelen istekler gateway'e gelir, o da yola göre doğru servise iletir. Yönlendirme YARP ile yapılır.
+- **Token kontrolü:** Kayıt, giriş ve `/health` dışında her istek geçerli token ister. Servisler token'ı kendileri de kontrol etmeye devam eder.
+- **İstek sınırı:** Kayıt ve girişte IP başına dakikada 20, bütün isteklerde kullanıcı başına (token yoksa IP başına) dakikada 300. Aşınca 429 döner.
+
+Adımlar:
+
+- 34: Yönlendirme ve token kontrolü
+- 35: İstek sınırı

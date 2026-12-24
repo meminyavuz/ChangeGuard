@@ -1,6 +1,6 @@
 # ChangeGuard
 
-Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity, Catalog, ChangeRequest, Impact (Etki Analizi), Approval (Onay), Notification (Bildirim) ve Audit (Denetim Kaydı) servisleri var. Servis planı: `docs/plan.md`.
+Enterprise Data & Change Impact Guardian. Yaklaşık sekiz servisli bir .NET mikroservis projesi; şu an Identity, Catalog, ChangeRequest, Impact (Etki Analizi), Approval (Onay), Notification (Bildirim), Audit (Denetim Kaydı) servisleri ve ApiGateway var. Servis planı: `docs/plan.md`.
 Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek geliştiriyor.
 
 ## Çalışma şekli
@@ -42,6 +42,7 @@ dotnet run --project src/Services/ImpactService --launch-profile http     # http
 dotnet run --project src/Services/ApprovalService --launch-profile http   # http://localhost:5247
 dotnet run --project src/Services/NotificationService --launch-profile http   # http://localhost:5248
 dotnet run --project src/Services/AuditService --launch-profile http   # http://localhost:5249
+dotnet run --project src/Services/ApiGateway --launch-profile http   # http://localhost:5250
 dotnet ef migrations add <Ad> --project src/Services/IdentityService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef database update --project src/Services/IdentityService
@@ -71,6 +72,8 @@ dotnet ef database update --project src/Services/AuditService
 - Olay dinleme ortak: `builder.AddEventConsumer<THandler>(kuyruk, olay türleri)`. Okunamayan olay (`JsonException`) `<kuyruk>.dead` kuyruğuna ayrılır, diğer hatalarda olay 3 saniye sonra yeniden denenir. Kuyruk, dinleyen servis ilk açıldığında oluşur; ondan önceki olaylar o servise ulaşmaz.
 - Bildirimler: `GET /api/notifications?unreadOnly=` ve `PUT /api/notifications/{id}/read`, herkes yalnızca kendisininkini görür. Onay başlayınca ve sonuçlanınca etkilenen ekipleri takip edenlere, sonuçlanınca ayrıca talebin sahibine gider. Olay ve kullanıcı birlikte benzersizdir, tekrar gelen olay ikinci bildirim oluşturmaz.
 - Denetim: Audit servisi bütün olayları (`#`) dinleyip `AuditEntries` tablosunda saklar; yeni bir olay türü için değişiklik gerekmez. `GET /api/audit-entries?type=&actorId=&from=&to=` yalnızca Admin. Değiştiren veya silen endpoint yoktur.
+- Gateway (`src/Services/ApiGateway`, YARP): yollar `appsettings.json` içindeki `ReverseProxy:Routes`, servis adresleri `ReverseProxy:Clusters` altında. Yeni bir endpoint yolu eklenince buraya da eklenmelidir, yoksa dışarıdan 404 döner. `/.well-known` bilerek yönlendirilmez, servisler onu doğrudan Identity'den alır. Veritabanı ve gizli ayarı yoktur.
+- İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
 - Testlerdeki sahte Identity, token üretimi ve durdurulup açılabilen RabbitMQ (`TestBroker`) ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
@@ -90,6 +93,8 @@ dotnet ef database update --project src/Services/AuditService
 - Kayıttaki 409 cevabı e-postanın kayıtlı olduğunu belli eder. Güvenlik sıkılaştırma aşamasında ele alınacak.
 - Servisler aynı PostgreSQL kullanıcısını kullanıyor. Güvenlik sıkılaştırma aşamasında servis başına ayrı kullanıcıya geçilecek.
 - Denetim kayıtları veritabanına doğrudan erişen birine karşı korunmuyor. Audit için yalnızca ekleme ve okuma yetkili kullanıcı, servis başına kullanıcıyla birlikte ele alınacak.
+- İstek sınırı sayaçları gateway'in belleğindedir: birden fazla gateway çalışırsa her biri ayrı sayar. Gateway'in önüne başka bir proxy konursa bütün istekler aynı IP'den görünür, o zaman forwarded headers ayarı gerekir.
+- Yerelde servislere gateway'i atlayarak doğrudan da ulaşılabilir. Yayına alırken dışarıya yalnızca gateway açılmalıdır.
 
 ## Durum (24 Aralık 2026)
 
@@ -105,8 +110,12 @@ Onay ilk sürümü tamam: Adım 24 (Identity'ye `Approver` rolü), Adım 25 (ser
 
 Bildirim ilk sürümü tamam: Adım 28 (RabbitMQ, Onay servisinin olayları), Adım 29 (servis iskeleti, veritabanı), Adım 30 (ekip takip etme), Adım 31 (olayları dinleme, bildirim listesi, okundu işareti).
 
-Denetim Kaydı ilk sürümü tamam: Adım 32 (bütün servislerin olayları), Adım 33 (Denetim servisi). Toplam 208 test geçiyor.
+Denetim Kaydı ilk sürümü tamam: Adım 32 (bütün servislerin olayları), Adım 33 (Denetim servisi).
 
-**Sıradaki: 8. servis, API Gateway.** Kapsamı henüz konuşulmadı. Servis listesi: `docs/plan.md`.
+API Gateway ilk sürümü tamam: Adım 34 (yönlendirme, token kontrolü), Adım 35 (istek sınırı). Toplam 241 test geçiyor.
+
+Planlanan sekiz servisin ilk sürümü hazır.
+
+**Sıradaki: güvenlik sıkılaştırma.** Kapsamı henüz konuşulmadı; başlangıç listesi "Bilinen eksikler" bölümünde.
 
 Bir adım tamamlandığında bu bölümü güncelle.

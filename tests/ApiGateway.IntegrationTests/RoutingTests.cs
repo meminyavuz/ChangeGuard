@@ -1,0 +1,83 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
+
+namespace ChangeGuard.ApiGateway.IntegrationTests;
+
+public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory>
+{
+    private const string Id = "01a2a89c-f2ed-7ad7-9771-4093d0f0d9dd";
+
+    [Theory]
+    [InlineData("GET", "/api/auth/me", "identity")]
+    [InlineData("PUT", $"/api/users/{Id}/roles/Approver", "identity")]
+    [InlineData("GET", "/api/assets", "catalog")]
+    [InlineData("PUT", $"/api/assets/{Id}/dependencies/{Id}", "catalog")]
+    [InlineData("POST", "/api/assets/dependents/search", "catalog")]
+    [InlineData("GET", "/api/change-requests?page=2&pageSize=5", "change-requests")]
+    [InlineData("DELETE", $"/api/change-requests/{Id}/assets/{Id}", "change-requests")]
+    [InlineData("POST", $"/api/change-requests/{Id}/submit", "change-requests")]
+    [InlineData("GET", $"/api/change-requests/{Id}/impact", "impact")]
+    [InlineData("POST", $"/api/change-requests/{Id}/approval", "approvals")]
+    [InlineData("POST", $"/api/change-requests/{Id}/approval/approve", "approvals")]
+    [InlineData("GET", "/api/approvals?status=Pending", "approvals")]
+    [InlineData("PUT", $"/api/notifications/{Id}/read", "notifications")]
+    [InlineData("DELETE", $"/api/team-subscriptions/{Id}", "notifications")]
+    [InlineData("GET", "/api/audit-entries?type=role.granted", "audit")]
+    public async Task Request_reaches_the_right_service_with_the_token_of_the_user(string method, string url, string service)
+    {
+        var client = factory.CreateClientAs("ayse@example.com");
+
+        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), url));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var received = (await response.Content.ReadFromJsonAsync<ForwardedRequest>())!;
+        Assert.Equal((service, method, url), (received.Service, received.Method, received.PathAndQuery));
+        Assert.Equal(client.DefaultRequestHeaders.Authorization!.Parameter, received.Token);
+        // Services build links from the host, and these must point to the gateway.
+        Assert.Equal("localhost", received.Host);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient()
+            .SendAsync(new HttpRequestMessage(new HttpMethod(method), url))).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("login")]
+    [InlineData("register")]
+    public async Task Signing_in_needs_no_token(string action)
+    {
+        var response = await factory.CreateClient().PostAsJsonAsync($"/api/auth/{action}", new { email = "ayse@example.com" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var received = (await response.Content.ReadFromJsonAsync<ForwardedRequest>())!;
+        Assert.Equal(("identity", $"/api/auth/{action}"), (received.Service, received.PathAndQuery));
+        Assert.Contains("ayse@example.com", received.Body);
+    }
+
+    [Theory]
+    [InlineData("/.well-known/jwks.json")]
+    [InlineData("/api/change-requestsx")]
+    [InlineData("/")]
+    public async Task Other_addresses_are_not_forwarded(string url) =>
+        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClientAs("ayse@example.com", "Admin").GetAsync(url)).StatusCode);
+
+    [Fact]
+    public async Task Unreachable_service_returns_bad_gateway() =>
+        Assert.Equal(HttpStatusCode.BadGateway,
+            (await factory.CreateClientAs("ayse@example.com").GetAsync("/api/audit-entries?down=true")).StatusCode);
+
+    [Fact]
+    public async Task Health_needs_no_token() =>
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync("/health")).StatusCode);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("http://catalog.test")]
+    public void Service_address_must_be_set_and_use_https(string address)
+    {
+        using var broken = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("ReverseProxy:Clusters:catalog:Destinations:default:Address", address));
+
+        var error = Assert.ThrowsAny<InvalidOperationException>(() => broken.CreateClient());
+        Assert.Contains("catalog", error.Message);
+    }
+}

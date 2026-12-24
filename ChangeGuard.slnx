@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/src/" />
   <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/ApiGateway/">
+    <Project Path="src/Services/ApiGateway/ChangeGuard.ApiGateway.csproj" />
+  </Folder>
   <Folder Name="/src/Services/ApprovalService/">
     <Project Path="src/Services/ApprovalService/ChangeGuard.ApprovalService.csproj" />
   </Folder>
@@ -29,6 +32,9 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ChangeGuard.Testing/ChangeGuard.Testing.csproj" />
+  </Folder>
+  <Folder Name="/tests/ApiGateway.IntegrationTests/">
+    <Project Path="tests/ApiGateway.IntegrationTests/ChangeGuard.ApiGateway.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tests/ApprovalService.IntegrationTests/">
     <Project Path="tests/ApprovalService.IntegrationTests/ChangeGuard.ApprovalService.IntegrationTests.csproj" />
