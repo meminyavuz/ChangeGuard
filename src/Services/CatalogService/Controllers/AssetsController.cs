@@ -17,6 +17,11 @@ public record AssetResponse(Guid Id, string Name, AssetType Type, string OwnerTe
 
 public record AssetPageResponse(IReadOnlyList<AssetResponse> Items, int Page, int PageSize, int TotalCount);
 
+public record DependentSearchRequest([Required, MinLength(1), MaxLength(500)] Guid[] AssetIds);
+
+public record DependentSearchResponse(
+    IReadOnlyList<AssetResponse> Dependents, IReadOnlyList<Guid> MissingAssetIds);
+
 [ApiController]
 [Route("api/assets")]
 public class AssetsController(CatalogDbContext db) : ControllerBase
@@ -48,6 +53,26 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     {
         var asset = await db.Assets.FindAsync(id);
         return asset is null ? NotFound() : ToResponse(asset);
+    }
+
+    /// <summary>Finds every asset that directly uses at least one of the given assets.</summary>
+    [HttpPost("dependents/search")]
+    public async Task<ActionResult<DependentSearchResponse>> SearchDependents(DependentSearchRequest request)
+    {
+        var assetIds = request.AssetIds.Distinct().ToArray();
+
+        var existingIds = await db.Assets
+            .Where(a => assetIds.Contains(a.Id))
+            .Select(a => a.Id)
+            .ToListAsync();
+        var dependents = await db.Assets
+            .Where(a => db.AssetDependencies.Any(d => d.AssetId == a.Id && assetIds.Contains(d.DependsOnId)))
+            .OrderBy(a => a.NormalizedName)
+            .ThenBy(a => a.Id)
+            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam))
+            .ToListAsync();
+
+        return new DependentSearchResponse(dependents, assetIds.Except(existingIds).ToList());
     }
 
     [Authorize(Roles = AdminRole)]
