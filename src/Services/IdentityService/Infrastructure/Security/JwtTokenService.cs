@@ -1,0 +1,28 @@
+using System.Security.Claims;
+using ChangeGuard.IdentityService.Infrastructure.Identity;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace ChangeGuard.IdentityService.Infrastructure.Security;
+
+public class JwtTokenService(RsaSecurityKey signingKey)
+{
+    public const string Issuer = "changeguard-identity";
+    public const string Audience = "changeguard";
+    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
+
+    public string CreateToken(ApplicationUser user) =>
+        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = Issuer,
+            Audience = Audience,
+            Subject = new ClaimsIdentity(
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                new Claim(JwtRegisteredClaimNames.Email, user.Email!),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            ]),
+            Expires = DateTime.UtcNow.Add(Lifetime),
+            SigningCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256)
+        });
+}

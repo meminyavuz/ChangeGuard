@@ -1,5 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using ChangeGuard.IdentityService.Infrastructure.Identity;
+using System.Security.Claims;
+using ChangeGuard.IdentityService.Infrastructure.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +14,41 @@ public record RegisterRequest(
     [Required, EmailAddress, StringLength(256)] string Email,
     [Required] string Password);
 
+public record LoginRequest([Required] string Email, [Required] string Password);
+
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<ApplicationUser> userManager) : ControllerBase
+public class AuthController(UserManager<ApplicationUser> userManager, JwtTokenService tokens) : ControllerBase
 {
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(LoginRequest request)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email);
+        if (user is null || await userManager.IsLockedOutAsync(user))
+        {
+            return Unauthorized();
+        }
+
+        if (!await userManager.CheckPasswordAsync(user, request.Password))
+        {
+            await userManager.AccessFailedAsync(user);
+            return Unauthorized();
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        return Ok(new
+        {
+            AccessToken = tokens.CreateToken(user),
+            ExpiresIn = (int)JwtTokenService.Lifetime.TotalSeconds
+        });
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public IActionResult Me() =>
+        Ok(new { Id = User.FindFirstValue("sub"), Email = User.FindFirstValue("email") });
+
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
@@ -51,3 +85,4 @@ public class AuthController(UserManager<ApplicationUser> userManager) : Controll
         return ValidationProblem(ModelState);
     }
 }
+

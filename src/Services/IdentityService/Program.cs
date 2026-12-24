@@ -1,12 +1,21 @@
+using System.Security.Cryptography;
 using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
+using ChangeGuard.IdentityService.Infrastructure.Security;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("IdentityDb")
     ?? throw new InvalidOperationException("Connection string 'IdentityDb' is missing.");
+var privateKey = builder.Configuration["Jwt:PrivateKey"]
+    ?? throw new InvalidOperationException("Setting 'Jwt:PrivateKey' is missing.");
+
+var rsa = RSA.Create();
+rsa.ImportPkcs8PrivateKey(Convert.FromBase64String(privateKey), out _);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -15,9 +24,27 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
         options.User.AllowedUserNameCharacters = string.Empty;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<IdentityDbContext>();
+
+builder.Services.AddSingleton(new JwtTokenService(new RsaSecurityKey(rsa)));
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = JwtTokenService.Issuer,
+            ValidAudience = JwtTokenService.Audience,
+            IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)),
+            ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>();
 
@@ -29,10 +56,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
-
