@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
 using ChangeGuard.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -10,12 +11,13 @@ namespace ChangeGuard.IdentityService.IntegrationTests;
 public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFactory>, IAsyncLifetime
 {
     private const string Url = "/api/clients";
+    private static readonly string[] Permissions = ["approvals:read"];
     private readonly HttpClient _anonymous = factory.CreateClient();
     private readonly string _adminEmail = $"admin-{Guid.NewGuid():N}@example.com";
     private HttpClient _admin = null!;
 
     private record CreatedClient(Guid Id, string Name, string Secret);
-    private record ListedClient(Guid Id, string Name, DateTimeOffset CreatedAt);
+    private record ListedClient(Guid Id, string Name, string[] Permissions, DateTimeOffset CreatedAt);
     private record SecretResponse(string Secret);
     private record TokenResponse(string AccessToken, int ExpiresIn);
 
@@ -32,7 +34,7 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
 
     private async Task<CreatedClient> Create(string name)
     {
-        var response = await _admin.PostAsJsonAsync(Url, new { name });
+        var response = await _admin.PostAsJsonAsync(Url, new { name, permissions = Permissions });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<CreatedClient>())!;
     }
@@ -55,6 +57,7 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
         var token = new JsonWebToken(body.AccessToken);
         Assert.Equal(client.Id.ToString(), token.Subject);
         Assert.Equal("billing-ci", token.GetClaim("name").Value);
+        Assert.Equal(Permissions, token.Claims.Where(c => c.Type == "permission").Select(c => c.Value));
         Assert.InRange(token.ValidTo, DateTime.UtcNow.AddMinutes(14), DateTime.UtcNow.AddMinutes(16));
         Assert.DoesNotContain(token.Claims, c => c.Type is "role" or "email");
     }
@@ -124,7 +127,7 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
         Assert.Contains("hidden-ci", list);
         Assert.DoesNotContain("ecret", list);
         Assert.Contains(
-            (await _admin.GetFromJsonAsync<ListedClient[]>(Url))!, c => (c.Id, c.Name) == (client.Id, "hidden-ci"));
+            (await _admin.GetFromJsonAsync<ListedClient[]>(Url))!, c => (c.Id, c.Name, c.Permissions.Single()) == (client.Id, "hidden-ci", "approvals:read"));
 
         var error = await Record.ExceptionAsync(() => factory.Database.ExecuteAsAdminAsync(
             $"""
@@ -151,7 +154,7 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
                  })
         {
             Assert.Equal(expected, (await client.GetAsync(Url)).StatusCode);
-            Assert.Equal(expected, (await client.PostAsJsonAsync(Url, new { name = "sneaky-ci" })).StatusCode);
+            Assert.Equal(expected, (await client.PostAsJsonAsync(Url, new { name = "sneaky-ci", permissions = Permissions })).StatusCode);
             Assert.Equal(expected, (await client.PostAsync($"{Url}/{id}/secret", null)).StatusCode);
             Assert.Equal(expected, (await client.DeleteAsync($"{Url}/{id}")).StatusCode);
         }
@@ -162,7 +165,7 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
     {
         await Create("taken-ci");
 
-        Assert.Equal(HttpStatusCode.Conflict, (await _admin.PostAsJsonAsync(Url, new { name = "taken-ci" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await _admin.PostAsJsonAsync(Url, new { name = "taken-ci", permissions = Permissions })).StatusCode);
     }
 
     [Theory]
@@ -173,7 +176,20 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
     [InlineData("-billing")]
     [InlineData("billing\n")]
     public async Task Invalid_name_returns_bad_request(string? name) =>
-        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PostAsJsonAsync(Url, new { name })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PostAsJsonAsync(Url, new { name, permissions = Permissions })).StatusCode);
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[null]")]
+    [InlineData("""["approvals:read", "everything"]""")]
+    public async Task Missing_or_unknown_permission_returns_bad_request(string permissions)
+    {
+        var body = new StringContent(
+            $$"""{ "name": "greedy-ci", "permissions": {{permissions}} }""", Encoding.UTF8, "application/json");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PostAsync(Url, body)).StatusCode);
+    }
 
     [Fact]
     public async Task Changes_are_published_without_the_secret()
@@ -188,6 +204,7 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
         Assert.All(events, e =>
         {
             Assert.Equal((_adminEmail, "audited-ci"), (e.ActorName, e.Text("clientName")));
+            Assert.Equal("approvals:read", Assert.Single(e.Body.GetProperty("permissions").EnumerateArray()).GetString());
             Assert.DoesNotContain(client.Secret, e.Body.GetRawText());
             Assert.DoesNotContain(renewed!.Secret, e.Body.GetRawText());
         });

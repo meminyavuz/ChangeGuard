@@ -3,6 +3,7 @@ using System.Security.Claims;
 using ChangeGuard.ApprovalService.Domain;
 using ChangeGuard.ApprovalService.Infrastructure.Persistence;
 using ChangeGuard.ApprovalService.Infrastructure.Services;
+using ChangeGuard.Authentication;
 using ChangeGuard.Messaging;
 using ChangeGuard.ServiceClients;
 using Microsoft.AspNetCore.Authentication;
@@ -38,6 +39,9 @@ public record ApprovalResponse(
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
     IReadOnlyList<MissingAsset> MissingAssets);
+
+/// <param name="Status">An <see cref="ApprovalStatus"/>, "NotStarted" or "Cancelled".</param>
+public record ApprovalStatusResponse(string Status);
 
 public record ApprovalSummaryResponse(
     Guid ChangeRequestId,
@@ -93,6 +97,40 @@ public class ApprovalsController(
         var approval = await db.Approvals.AsNoTracking().Include(a => a.Decisions)
             .SingleOrDefaultAsync(a => a.ChangeRequestId == changeRequestId);
         return approval is null ? NotFound() : ToResponse(approval);
+    }
+
+    /// <summary>Lets a build pipeline ask whether it may release a change: only when the answer is "Approved".</summary>
+    [Authorize(Policy = ClientPermissions.ReadApprovals)]
+    [HttpGet("change-requests/{changeRequestId:guid}/approval/status")]
+    public async Task<ActionResult<ApprovalStatusResponse>> GetStatus(
+        Guid changeRequestId, CancellationToken cancellationToken)
+    {
+        var clientToken = (await HttpContext.GetTokenAsync(ClientPermissions.Scheme, "access_token"))!;
+        try
+        {
+            // An approved request can still be cancelled, and its approval does not change then.
+            var changeRequest = await changeRequests.FindStatusAsync(changeRequestId, clientToken, cancellationToken);
+            if (changeRequest is null)
+            {
+                return NotFound();
+            }
+
+            if (!changeRequest.IsSubmitted)
+            {
+                return new ApprovalStatusResponse("Cancelled");
+            }
+        }
+        catch (ServiceUnavailableException ex)
+        {
+            logger.LogWarning(ex, "Could not check change request {ChangeRequestId}.", changeRequestId);
+            return ServiceUnavailable();
+        }
+
+        var status = await db.Approvals
+            .Where(a => a.ChangeRequestId == changeRequestId)
+            .Select(a => (ApprovalStatus?)a.Status)
+            .SingleOrDefaultAsync(cancellationToken);
+        return new ApprovalStatusResponse(status?.ToString() ?? "NotStarted");
     }
 
     [HttpPost("change-requests/{changeRequestId:guid}/approval")]

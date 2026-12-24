@@ -50,12 +50,34 @@ public class TestIdentity
         return client;
     }
 
+    /// <summary>The token of a program instead of a person.</summary>
+    public string CreateClientToken(params string[] permissions) =>
+        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = "changeguard-identity",
+            Audience = "changeguard-clients",
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = Guid.NewGuid().ToString(),
+                ["name"] = "test-ci",
+                ["permission"] = permissions
+            },
+            Expires = DateTime.UtcNow.AddMinutes(15),
+            SigningCredentials = new SigningCredentials(_key, SecurityAlgorithms.RsaSha256)
+        });
+
+    public HttpClient SignInClient(HttpClient client, params string[] permissions)
+    {
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", CreateClientToken(permissions));
+        return client;
+    }
+
     /// <summary>Makes the service under test trust the tokens of this identity.</summary>
     public void Configure(IWebHostBuilder builder) =>
         builder
             .UseSetting("Jwt:MetadataAddress", $"{Url}/.well-known/openid-configuration")
-            .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(
-                JwtBearerDefaults.AuthenticationScheme,
+            .ConfigureTestServices(services => services.ConfigureAll<JwtBearerOptions>(
                 options => options.BackchannelHttpHandler = new MetadataHandler(_key)));
 
     private class MetadataHandler(RsaSecurityKey key) : HttpMessageHandler

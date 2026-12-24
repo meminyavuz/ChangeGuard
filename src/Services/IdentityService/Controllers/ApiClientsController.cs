@@ -12,9 +12,10 @@ namespace ChangeGuard.IdentityService.Controllers;
 public record CreateApiClientRequest(
     [Required, StringLength(ApiClient.NameMaxLength)]
     [RegularExpression("[a-z0-9][a-z0-9-]*", ErrorMessage = "Use lowercase letters, digits and hyphens.")]
-    string Name);
+    string Name,
+    [Required, MinLength(1)] string[] Permissions);
 
-public record ApiClientResponse(Guid Id, string Name, DateTimeOffset CreatedAt);
+public record ApiClientResponse(Guid Id, string Name, IReadOnlyList<string> Permissions, DateTimeOffset CreatedAt);
 
 /// <summary>The secret is only part of this answer; it cannot be read later.</summary>
 public record CreatedApiClientResponse(Guid Id, string Name, string Secret);
@@ -28,13 +29,20 @@ public class ApiClientsController(IdentityDbContext db) : ControllerBase
     public async Task<IReadOnlyList<ApiClientResponse>> List() =>
         await db.ApiClients
             .OrderBy(c => c.Name)
-            .Select(c => new ApiClientResponse(c.Id, c.Name, c.CreatedAt))
+            .Select(c => new ApiClientResponse(c.Id, c.Name, c.Permissions, c.CreatedAt))
             .ToListAsync();
 
     [HttpPost]
     public async Task<IActionResult> Create(CreateApiClientRequest request)
     {
-        var client = new ApiClient(request.Name);
+        if (request.Permissions.Except(ClientPermissionNames.All).Any())
+        {
+            ModelState.AddModelError(
+                nameof(request.Permissions), $"Known permissions: {string.Join(", ", ClientPermissionNames.All)}.");
+            return ValidationProblem(ModelState);
+        }
+
+        var client = new ApiClient(request.Name, request.Permissions);
         var secret = client.RenewSecret();
         db.ApiClients.Add(client);
         AddEvent("client.created", client);
@@ -95,5 +103,5 @@ public class ApiClientsController(IdentityDbContext db) : ControllerBase
             .SingleOrDefault();
 
     private void AddEvent(string type, ApiClient client) =>
-        db.AddEvent(type, User.ToEventActor(), new ApiClientEvent(client.Id, client.Name));
+        db.AddEvent(type, User.ToEventActor(), new ApiClientEvent(client.Id, client.Name, client.Permissions));
 }

@@ -1,12 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using System.Security.Claims;
+using ChangeGuard.Authentication;
 using ChangeGuard.ChangeRequestService.Domain;
 using ChangeGuard.ChangeRequestService.Infrastructure.Catalog;
 using ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
 using ChangeGuard.Messaging;
 using ChangeGuard.ServiceClients;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -42,6 +44,8 @@ public record ChangeRequestResponse(
                 .Select(a => new ChangeRequestAssetResponse(a.AssetId, a.Name, a.Type))
                 .ToList());
 }
+
+public record ChangeRequestStatusResponse(ChangeRequestStatus Status);
 
 public record ChangeRequestPageResponse(
     IReadOnlyList<ChangeRequestResponse> Items, int Page, int PageSize, int TotalCount);
@@ -82,6 +86,19 @@ public class ChangeRequestsController(
         var response = await Visible
             .Where(r => r.Id == id)
             .Select(ChangeRequestResponse.FromEntity)
+            .SingleOrDefaultAsync();
+
+        return response is null ? NotFound() : response;
+    }
+
+    /// <summary>For the Approval Service, when a program asks it for a status. It contains no personal data.</summary>
+    [Authorize(Policy = ClientPermissions.ReadApprovals)]
+    [HttpGet("{id:guid}/status")]
+    public async Task<ActionResult<ChangeRequestStatusResponse>> GetStatus(Guid id)
+    {
+        var response = await db.ChangeRequests
+            .Where(r => r.Id == id && r.SubmittedAt != null)
+            .Select(r => new ChangeRequestStatusResponse(r.Status))
             .SingleOrDefaultAsync();
 
         return response is null ? NotFound() : response;

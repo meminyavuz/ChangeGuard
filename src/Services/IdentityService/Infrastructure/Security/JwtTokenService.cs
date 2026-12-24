@@ -44,7 +44,8 @@ public class JwtTokenService(RsaSecurityKey signingKey)
             ClientAudience,
             [
                 new Claim(JwtRegisteredClaimNames.Sub, client.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Name, client.Name)
+                new Claim(JwtRegisteredClaimNames.Name, client.Name),
+                .. client.Permissions.Select(permission => new Claim("permission", permission))
             ]);
 
     private string CreateToken(string audience, IEnumerable<Claim> claims) =>

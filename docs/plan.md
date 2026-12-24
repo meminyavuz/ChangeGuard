@@ -139,8 +139,8 @@ Bağlantılar bugün elle giriliyor. Amaç, her ekibin kendi reposundaki `change
 Adımlar:
 
 - 41: Makine hesapları ve token
-- 42: Makine izinleri: kataloğu eşitleme ve onay durumunu okuma
-- 43: Katalog eşitleme ve yeni varlık türleri (kuyruk, dış API, uygulama, dosya)
+- 42: Makine izinleri ve onay durumunu okuma
+- 43: Katalog eşitleme, onun izni ve yeni varlık türleri (kuyruk, dış API, uygulama, dosya)
 - 44: `changeguard.yml` biçimi, gönderen ve onayı kontrol eden betik, örnek CI adımı
 
 ## Sonraki

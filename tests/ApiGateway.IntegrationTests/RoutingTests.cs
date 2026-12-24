@@ -59,6 +59,32 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
         Assert.Contains("ayse@example.com", received.Body);
     }
 
+    [Fact]
+    public async Task Machine_only_reaches_the_approval_status()
+    {
+        const string status = $"/api/change-requests/{Id}/approval/status";
+        var machine = factory.Identity.SignInClient(factory.CreateClient(), "approvals:read");
+
+        var response = await machine.GetAsync(status);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var received = (await response.Content.ReadFromJsonAsync<ForwardedRequest>())!;
+        Assert.Equal(("approvals", status), (received.Service, received.PathAndQuery));
+        Assert.Equal(machine.DefaultRequestHeaders.Authorization!.Parameter, received.Token);
+
+        var powerless = factory.Identity.SignInClient(factory.CreateClient());
+        Assert.Equal(HttpStatusCode.Forbidden, (await powerless.GetAsync(status)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClientAs("ayse@example.com").GetAsync(status)).StatusCode);
+        foreach (var url in new[]
+                 {
+                     $"/api/change-requests/{Id}/approval", $"/api/change-requests/{Id}", $"/api/change-requests/{Id}/status",
+                     "/api/assets", "/api/approvals", "/api/audit-entries", "/api/clients", "/api/auth/me"
+                 })
+        {
+            Assert.Equal((url, HttpStatusCode.Unauthorized), (url, (await machine.GetAsync(url)).StatusCode));
+        }
+    }
+
     [Theory]
     [InlineData("/.well-known/jwks.json")]
     [InlineData("/api/change-requestsx")]

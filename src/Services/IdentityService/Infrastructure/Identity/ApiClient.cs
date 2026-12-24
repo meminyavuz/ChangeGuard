@@ -10,6 +10,10 @@ public class ApiClient
 
     public Guid Id { get; private set; }
     public string Name { get; private set; } = string.Empty;
+
+    /// <summary>Fixed, so that an existing secret never gets more power.</summary>
+    public string[] Permissions { get; private set; } = [];
+
     public byte[] SecretHash { get; private set; } = [];
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -17,10 +21,11 @@ public class ApiClient
     {
     }
 
-    public ApiClient(string name)
+    public ApiClient(string name, IEnumerable<string> permissions)
     {
         Id = Guid.CreateVersion7();
         Name = name;
+        Permissions = [.. permissions.Distinct()];
         CreatedAt = DateTimeOffset.UtcNow;
     }
 
@@ -37,4 +42,4 @@ public class ApiClient
 }
 
 /// <summary>Published as "client.created", "client.secret-renewed" and "client.deleted".</summary>
-public record ApiClientEvent(Guid ClientId, string ClientName);
+public record ApiClientEvent(Guid ClientId, string ClientName, IReadOnlyList<string> Permissions);
