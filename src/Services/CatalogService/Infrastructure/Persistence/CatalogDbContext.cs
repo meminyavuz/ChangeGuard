@@ -1,4 +1,5 @@
 using ChangeGuard.CatalogService.Domain;
+using ChangeGuard.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChangeGuard.CatalogService.Infrastructure.Persistence;
@@ -10,6 +11,8 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.AddOutbox();
+
         builder.Entity<Asset>(asset =>
         {
             asset.Property(a => a.Id).ValueGeneratedNever();

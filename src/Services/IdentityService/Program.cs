@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
 using ChangeGuard.IdentityService.Infrastructure.Security;
+using ChangeGuard.Messaging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddAuthorization();
+builder.AddOutboxPublisher<IdentityDbContext>();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>();
 

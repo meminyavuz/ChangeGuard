@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ChangeGuard.Testing\ChangeGuard.Testing.csproj" />
     <ProjectReference Include="..\..\src\Services\IdentityService\ChangeGuard.IdentityService.csproj" />
   </ItemGroup>
 

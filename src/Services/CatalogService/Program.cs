@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using ChangeGuard.Authentication;
 using ChangeGuard.CatalogService.Infrastructure.Persistence;
+using ChangeGuard.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +14,7 @@ builder.Services.AddControllers()
         new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 builder.Services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(connectionString));
 builder.AddIdentityTokenAuthentication();
+builder.AddOutboxPublisher<CatalogDbContext>();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<CatalogDbContext>();
 

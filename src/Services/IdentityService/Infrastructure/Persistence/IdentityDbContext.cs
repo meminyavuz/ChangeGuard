@@ -1,6 +1,7 @@
 using ChangeGuard.IdentityService.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using ChangeGuard.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChangeGuard.IdentityService.Infrastructure.Persistence;
@@ -11,6 +12,7 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.AddOutbox();
 
         builder.Entity<ApplicationUser>()
             .HasIndex(user => user.NormalizedEmail)

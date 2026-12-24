@@ -98,6 +98,30 @@ namespace ChangeGuard.ChangeRequestService.Infrastructure.Persistence.Migrations
                     b.ToTable("ChangeRequestAssets", (string)null);
                 });
 
+            modelBuilder.Entity("ChangeGuard.Messaging.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.ToTable("OutboxMessages", (string)null);
+                });
+
             modelBuilder.Entity("ChangeGuard.ChangeRequestService.Domain.ChangeRequestAsset", b =>
                 {
                     b.HasOne("ChangeGuard.ChangeRequestService.Domain.ChangeRequest", null)

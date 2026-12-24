@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
+using ChangeGuard.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -205,5 +206,39 @@ public class RoleTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFa
             .Join(db.Roles, ur => ur.RoleId, r => r.Id, (_, r) => r.Name)
             .ToListAsync();
         Assert.Equal(["User"], roles);
+    }
+
+    [Fact]
+    public async Task Role_changes_are_published_once()
+    {
+        var admin = await CreateAdmin("events-admin@example.com");
+        var id = await Register("events-target@example.com");
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, await Send(HttpMethod.Put, id, "approver", admin.Token));
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, await Send(HttpMethod.Delete, id, "approver", admin.Token));
+        }
+
+        var events = await factory.Services.OutboxEventsAsync<IdentityDbContext>(id);
+        Assert.Equal(["role.granted", "role.revoked"], events.Select(e => e.Type));
+        Assert.All(events, e => Assert.Equal(
+            ("events-admin@example.com", "events-target@example.com", "Approver"),
+            (e.ActorName, e.Text("userEmail"), e.Text("role"))));
+    }
+
+    [Fact]
+    public async Task Admin_from_the_settings_is_published_as_a_system_action()
+    {
+        var id = await Register("events-bootstrap@example.com");
+        using var restarted = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Identity:AdminEmail", "events-bootstrap@example.com"));
+        restarted.CreateClient();
+
+        var published = Assert.Single(await factory.Services.OutboxEventsAsync<IdentityDbContext>(id));
+        Assert.Equal(("role.granted", "system", "Admin"), (published.Type, published.ActorName, published.Text("role")));
     }
 }

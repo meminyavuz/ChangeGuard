@@ -18,7 +18,8 @@ public class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder
             .UseEnvironment("Testing")
-            .UseSetting("ConnectionStrings:CatalogDb", _postgres.GetConnectionString());
+            .UseSetting("ConnectionStrings:CatalogDb", _postgres.GetConnectionString())
+            .UseBroker();
         Identity.Configure(builder);
     }
 

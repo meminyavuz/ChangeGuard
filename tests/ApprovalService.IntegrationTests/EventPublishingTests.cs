@@ -89,8 +89,9 @@ public class EventPublishingTests(MessagingApiFactory factory) : IClassFixture<M
         Assert.Equal(HttpStatusCode.OK, (await approver.PostAsync($"{url}/approve", null)).StatusCode);
         await factory.Broker.StartAsync();
 
-        var completed = Assert.Single(await Receive(1));
-        Assert.Equal("approval.completed", completed.RoutingKey);
+        var received = await Receive(2);
+        Assert.Equal(["approval.decided", "approval.completed"], received.Select(m => m.RoutingKey));
+        var completed = received[1];
         Assert.NotEqual(started.Id, completed.Id);
         Assert.Equal(id, completed.Body.GetProperty("changeRequestId").GetGuid());
         Assert.Equal("Approved", completed.Body.GetProperty("status").GetString());

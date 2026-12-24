@@ -1,4 +1,6 @@
+using ChangeGuard.CatalogService.Domain;
 using ChangeGuard.CatalogService.Infrastructure.Persistence;
+using ChangeGuard.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -27,10 +29,12 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "An asset cannot depend on itself.");
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        int added;
         try
         {
             // A repeated or simultaneous identical request changes nothing.
-            await db.Database.ExecuteSqlAsync(
+            added = await db.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO "AssetDependencies" ("AssetId", "DependsOnId")
                 VALUES ({id}, {dependsOnId})
@@ -42,6 +46,12 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
             return NotFound();
         }
 
+        if (added > 0)
+        {
+            await AddEventAsync("dependency.added", id, dependsOnId);
+        }
+
+        await transaction.CommitAsync();
         return NoContent();
     }
 
@@ -54,11 +64,28 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
             return NotFound();
         }
 
-        await db.AssetDependencies
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var removed = await db.AssetDependencies
             .Where(d => d.AssetId == id && d.DependsOnId == dependsOnId)
             .ExecuteDeleteAsync();
+        if (removed > 0)
+        {
+            await AddEventAsync("dependency.removed", id, dependsOnId);
+        }
+
+        await transaction.CommitAsync();
 
         return NoContent();
+    }
+
+    private async Task AddEventAsync(string type, Guid id, Guid dependsOnId)
+    {
+        var names = await db.Assets
+            .Where(a => a.Id == id || a.Id == dependsOnId)
+            .ToDictionaryAsync(a => a.Id, a => a.Name);
+        db.AddEvent(type, User.ToEventActor(), new DependencyEvent(
+            id, names.GetValueOrDefault(id, ""), dependsOnId, names.GetValueOrDefault(dependsOnId, "")));
+        await db.SaveChangesAsync();
     }
 
     private Task<bool> AssetExists(Guid id) => db.Assets.AnyAsync(a => a.Id == id);

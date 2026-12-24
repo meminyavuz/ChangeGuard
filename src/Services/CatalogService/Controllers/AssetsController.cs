@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using ChangeGuard.CatalogService.Domain;
 using ChangeGuard.CatalogService.Infrastructure.Persistence;
+using ChangeGuard.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -81,6 +82,7 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     {
         var asset = new Asset(request.Name, request.Type!.Value, request.OwnerTeam);
         db.Assets.Add(asset);
+        db.AddEvent("asset.created", User.ToEventActor(), ToEvent(asset));
 
         return await TrySaveAsync()
             ? CreatedAtAction(nameof(Get), new { id = asset.Id }, ToResponse(asset))
@@ -97,7 +99,15 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
             return NotFound();
         }
 
+        var previous = new AssetValues(asset.Name, asset.Type, asset.OwnerTeam);
         asset.Update(request.Name, request.Type!.Value, request.OwnerTeam);
+        if (new AssetValues(asset.Name, asset.Type, asset.OwnerTeam) == previous)
+        {
+            return NoContent();
+        }
+
+        db.AddEvent("asset.updated", User.ToEventActor(), new AssetUpdated(
+            asset.Id, asset.Name, asset.Type, asset.OwnerTeam, previous));
 
         return await TrySaveAsync() ? NoContent() : DuplicateAsset();
     }
@@ -106,13 +116,28 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id)
     {
+        var asset = await db.Assets.FindAsync(id);
+        if (asset is null)
+        {
+            return NotFound();
+        }
+
+        db.Assets.Remove(asset);
+        db.AddEvent("asset.deleted", User.ToEventActor(), ToEvent(asset));
         try
         {
-            var deleted = await db.Assets.Where(a => a.Id == id).ExecuteDeleteAsync();
-            return deleted == 0 ? NotFound() : NoContent();
+            await db.SaveChangesAsync();
+            return NoContent();
         }
-        catch (PostgresException ex) when (
-            ex.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation)
+        catch (DbUpdateConcurrencyException)
+        {
+            // A simultaneous request deleted it first.
+            return NotFound();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation
+        })
         {
             return Problem(
                 statusCode: StatusCodes.Status409Conflict,
@@ -140,6 +165,9 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     private ObjectResult DuplicateAsset() => Problem(
         statusCode: StatusCodes.Status409Conflict,
         detail: "An asset with the same type and name already exists.");
+
+    private static AssetEvent ToEvent(Asset asset) =>
+        new(asset.Id, asset.Name, asset.Type, asset.OwnerTeam);
 
     private static AssetResponse ToResponse(Asset asset) =>
         new(asset.Id, asset.Name, asset.Type, asset.OwnerTeam);

@@ -86,3 +86,14 @@ Adımlar:
 - 29: Bildirim servisinin iskeleti ve veritabanı
 - 30: Ekip takip etme
 - 31: Olayları dinleme, bildirim listesi ve okundu işareti
+
+## Denetim Kaydı, ilk sürüm
+
+- **Kaydedilenler:** Talep gönderme ve iptal, onay başlatma ve kararlar, varlık ve bağımlılık değişiklikleri, rol verme ve alma. Her kayıtta kim, ne zaman, ne yaptı bilgisi vardır. Hiç gönderilmemiş taslağın iptali kaydedilmez, çünkü taslağı yalnızca sahibi görebilir.
+- **Kaynak:** Servislerin RabbitMQ'ya bıraktığı olaylar. Denetim servisi hepsini dinler ve olduğu gibi saklar.
+- **Yetki:** Yalnızca `Admin` okur. Kayıt değiştiren veya silen endpoint yoktur.
+
+Adımlar:
+
+- 32: Identity, Katalog, Değişiklik Talebi ve Onay servislerinin eksik olayları
+- 33: Denetim servisi: olayları saklama ve sorgulama

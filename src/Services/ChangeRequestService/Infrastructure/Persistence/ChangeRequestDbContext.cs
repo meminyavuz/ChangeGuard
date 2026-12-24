@@ -1,4 +1,5 @@
 using ChangeGuard.ChangeRequestService.Domain;
+using ChangeGuard.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
@@ -9,6 +10,8 @@ public class ChangeRequestDbContext(DbContextOptions<ChangeRequestDbContext> opt
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.AddOutbox();
+
         builder.Entity<ChangeRequest>(request =>
         {
             request.Property(r => r.Id).ValueGeneratedNever();

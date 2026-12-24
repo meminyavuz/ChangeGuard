@@ -22,6 +22,7 @@ public class ChangeRequestApiFactory : WebApplicationFactory<Program>, IAsyncLif
             .UseEnvironment("Testing")
             .UseSetting("ConnectionStrings:ChangeRequestDb", _postgres.GetConnectionString())
             .UseSetting("Catalog:BaseUrl", "https://catalog.test")
+            .UseBroker()
             .ConfigureTestServices(services => services
                 .AddHttpClient("CatalogClient")
                 .ConfigurePrimaryHttpMessageHandler(() => Catalog));

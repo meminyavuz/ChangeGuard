@@ -14,18 +14,14 @@ public class NotificationApiFactory : WebApplicationFactory<Program>, IAsyncLife
 
     public TestIdentity Identity { get; } = new();
 
-    // Nothing listens on this port: the service must work without a broker.
-    protected virtual int RabbitMqPort => 1;
+    protected virtual int RabbitMqPort => EventTestExtensions.NoBroker;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder
             .UseEnvironment("Testing")
             .UseSetting("ConnectionStrings:NotificationDb", _postgres.GetConnectionString())
-            .UseSetting("RabbitMq:Host", "127.0.0.1")
-            .UseSetting("RabbitMq:Port", RabbitMqPort.ToString())
-            .UseSetting("RabbitMq:UserName", "test")
-            .UseSetting("RabbitMq:Password", "test");
+            .UseBroker(RabbitMqPort);
         Identity.Configure(builder);
     }
 

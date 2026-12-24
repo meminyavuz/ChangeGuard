@@ -1,5 +1,6 @@
 using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
+using ChangeGuard.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -53,6 +54,9 @@ public class UserRolesController(UserManager<ApplicationUser> userManager, Ident
             return Conflict();
         }
 
+        db.AddEvent(
+            grant ? "role.granted" : "role.revoked", User.ToEventActor(), new RoleEvent(user.Id, user.Email!, role.Name!));
+        await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return NoContent();
     }

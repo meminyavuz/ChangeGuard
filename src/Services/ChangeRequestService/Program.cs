@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ChangeGuard.Authentication;
 using ChangeGuard.ChangeRequestService.Infrastructure.Catalog;
 using ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
+using ChangeGuard.Messaging;
 using ChangeGuard.ServiceClients;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ builder.Services.AddControllers()
 builder.Services.AddDbContext<ChangeRequestDbContext>(options => options.UseNpgsql(connectionString));
 builder.AddServiceClient<CatalogClient>("Catalog:BaseUrl");
 builder.AddIdentityTokenAuthentication();
+builder.AddOutboxPublisher<ChangeRequestDbContext>();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ChangeRequestDbContext>();
 

@@ -45,6 +45,10 @@ public static class OutboxExtensions
     /// Adds an event that is saved together with the other changes, so that
     /// neither the change nor its event can exist without the other.
     /// </summary>
-    public static void AddEvent<T>(this DbContext db, string type, T body) =>
-        db.Add(new OutboxMessage(type, JsonSerializer.Serialize(body, JsonOptions)));
+    public static void AddEvent<T>(this DbContext db, string type, EventActor actor, T body)
+    {
+        var payload = JsonSerializer.SerializeToNode(body, JsonOptions)!.AsObject();
+        payload["actor"] = JsonSerializer.SerializeToNode(actor, JsonOptions);
+        db.Add(new OutboxMessage(type, payload.ToJsonString(JsonOptions)));
+    }
 }

@@ -4,6 +4,7 @@ using System.Security.Claims;
 using ChangeGuard.ChangeRequestService.Domain;
 using ChangeGuard.ChangeRequestService.Infrastructure.Catalog;
 using ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
+using ChangeGuard.Messaging;
 using ChangeGuard.ServiceClients;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -106,10 +107,22 @@ public class ChangeRequestsController(
         Change(id, changeRequest => changeRequest.Update(request.Title, request.Reason));
 
     [HttpPost("{id:guid}/submit")]
-    public Task<IActionResult> Submit(Guid id) => Change(id, changeRequest => changeRequest.Submit());
+    public Task<IActionResult> Submit(Guid id) => Change(id, changeRequest =>
+    {
+        changeRequest.Submit();
+        AddEvent("change-request.submitted", changeRequest);
+    });
 
     [HttpPost("{id:guid}/cancel")]
-    public Task<IActionResult> Cancel(Guid id) => Change(id, changeRequest => changeRequest.Cancel());
+    public Task<IActionResult> Cancel(Guid id) => Change(id, changeRequest =>
+    {
+        changeRequest.Cancel();
+        // A request that was never submitted is private to its owner, also in events.
+        if (changeRequest.SubmittedAt is not null)
+        {
+            AddEvent("change-request.cancelled", changeRequest);
+        }
+    });
 
     [HttpDelete("{id:guid}/assets/{assetId:guid}")]
     public Task<IActionResult> RemoveAsset(Guid id, Guid assetId) =>
@@ -164,6 +177,11 @@ public class ChangeRequestsController(
             r.Id == id && r.Status == ChangeRequestStatus.Draft && r.Assets.Any(a => a.AssetId == assetId));
         return alreadyAdded ? NoContent() : ChangedMeanwhile();
     }
+
+    private void AddEvent(string type, ChangeRequest changeRequest) =>
+        db.AddEvent(type, User.ToEventActor(), new ChangeRequestEvent(
+            changeRequest.Id, changeRequest.Title,
+            [.. changeRequest.Assets.Select(a => new EventAsset(a.AssetId, a.Name, a.Type))]));
 
     private async Task<IActionResult> Change(Guid id, Action<ChangeRequest> change)
     {

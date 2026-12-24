@@ -1,3 +1,5 @@
+using ChangeGuard.IdentityService.Infrastructure.Persistence;
+using ChangeGuard.Messaging;
 using Microsoft.AspNetCore.Identity;
 
 namespace ChangeGuard.IdentityService.Infrastructure.Identity;
@@ -27,10 +29,16 @@ public static class AdminBootstrap
             return;
         }
 
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
         var result = await userManager.AddToRoleAsync(user, RoleNames.Admin);
         if (!result.Succeeded)
         {
             throw new InvalidOperationException($"Could not grant the admin role: {result}");
         }
+
+        db.AddEvent("role.granted", EventActor.System, new RoleEvent(user.Id, user.Email!, RoleNames.Admin));
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 }

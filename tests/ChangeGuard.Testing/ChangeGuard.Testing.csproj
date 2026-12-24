@@ -16,4 +16,8 @@
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Shared\ChangeGuard.Messaging\ChangeGuard.Messaging.csproj" />
+  </ItemGroup>
+
 </Project>

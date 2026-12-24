@@ -131,7 +131,7 @@ public class ApprovalsController(
                 changeRequestId, changeRequest.Title, changeRequest.OwnerId, changeRequest.OwnerEmail,
                 risk, impact, UserId, UserEmail);
             db.Approvals.Add(approval);
-            db.AddEvent("approval.started", new ApprovalStarted(
+            db.AddEvent("approval.started", User.ToEventActor(), new ApprovalStarted(
                 changeRequestId, approval.Title, approval.RequesterId, approval.Risk, approval.AffectedTeams));
             await db.SaveChangesAsync(cancellationToken);
 
@@ -190,9 +190,12 @@ public class ApprovalsController(
                 return ConflictProblem("The change request is no longer submitted.");
             }
 
+            var decision = approval.Decisions.Single(d => d.ApproverId == UserId);
+            db.AddEvent("approval.decided", User.ToEventActor(), new ApprovalDecided(
+                changeRequestId, approval.Title, decision.Outcome, decision.Comment));
             if (approval.Status != ApprovalStatus.Pending)
             {
-                db.AddEvent("approval.completed", new ApprovalCompleted(
+                db.AddEvent("approval.completed", User.ToEventActor(), new ApprovalCompleted(
                     changeRequestId, approval.Title, approval.RequesterId, approval.Status, approval.AffectedTeams));
             }
 
