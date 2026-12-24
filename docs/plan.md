@@ -33,7 +33,7 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 ## Değişiklik Talebi, ilk sürüm
 
 - **Talep:** başlık, neden, sahibi, aşama ve değişecek bir veya daha fazla varlık.
-- **Aşamalar:** Taslak, Gönderildi, İptal. Taslağı yalnızca sahibi düzenler. Göndermek için en az bir varlık gerekir. Gönderilen talep kilitlenir. İptali yalnızca sahibi yapar, geri dönüşü yoktur. Onaylama ve reddetme Onay servisiyle birlikte eklenir.
+- **Aşamalar:** Taslak, Gönderildi, İptal. Taslağı yalnızca sahibi düzenler. Göndermek için en az bir varlık gerekir. Gönderilen talep kilitlenir. İptali yalnızca sahibi yapar, geri dönüşü yoktur. Onaylama ve reddetme sonucu Onay servisinde tutulur.
 - **Yetki:** Giriş yapan herkes talep açar. Taslağı yalnızca sahibi, gönderilmiş talepleri giriş yapan herkes görür.
 - **Katalog bağı:** Varlığın var olduğu, eklenirken Katalog API'sine sorularak doğrulanır.
 
@@ -58,3 +58,18 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 - 21: Katalog'a toplu "kim kullanıyor?" sorgusu
 - 22: Etki Analizi servisinin iskeleti
 - 23: Zinciri takip etme ve risk hesabı
+
+## Onay, ilk sürüm
+
+- **Başlatma:** Gönderilmiş talep için onayı talebin sahibi veya bir `Approver` başlatır. O anki risk ve etkilenen varlıklar kaydedilir, herkes aynı sonuca göre karar verir.
+- **Gereken onay:** Low ve Medium için 1, High ve Unknown için 2 farklı kişi. Tek ret talebi reddeder, gerekçe zorunludur.
+- **Yetki:** Yalnızca `Approver` karar verir, bir kişi bir kez. Kimse kendi talebine karar veremez. Admin otomatik `Approver` olmaz.
+- **Geçerlilik:** Karar anında talebin hâlâ Gönderildi aşamasında olduğu kontrol edilir. Kesinleşen sonuç değişmez.
+- **Kararın yeri:** Yalnızca Onay servisi. Talep Gönderildi olarak kalır. Mesaj kuyruğu Bildirim servisinde konuşulacak.
+
+Adımlar (her birinin tasarımı ayrıca onaylanır):
+
+- 24: Identity'ye `Approver` rolü
+- 25: Onay servisinin iskeleti ve veritabanı
+- 26: Onay başlatma, risk ve etkilenenleri kaydetme
+- 27: Onaylama ve reddetme

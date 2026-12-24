@@ -31,6 +31,13 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
                 Name = RoleNames.User,
                 NormalizedName = "USER",
                 ConcurrencyStamp = "7d1e9b62-58c4-4f0b-8e36-c4a95d20be02"
+            },
+            new IdentityRole<Guid>
+            {
+                Id = new Guid("c2a7f3d8-1b46-4e9a-a5d1-93e80b6f7c03"),
+                Name = RoleNames.Approver,
+                NormalizedName = "APPROVER",
+                ConcurrencyStamp = "c2a7f3d8-1b46-4e9a-a5d1-93e80b6f7c03"
             });
     }
 }

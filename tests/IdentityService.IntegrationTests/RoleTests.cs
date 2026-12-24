@@ -108,6 +108,23 @@ public class RoleTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFa
     }
 
     [Fact]
+    public async Task Admin_can_grant_and_revoke_the_approver_role()
+    {
+        var admin = await CreateAdmin("approver-admin@example.com");
+        var id = await Register("approver@example.com");
+
+        Assert.Equal(HttpStatusCode.NoContent, await Send(HttpMethod.Put, id, "Approver", admin.Token));
+        var approverToken = await GetToken(_client, "approver@example.com");
+        Assert.Equal(["Approver", "User"], RolesIn(approverToken));
+        Assert.DoesNotContain("Approver", RolesIn(admin.Token));
+        Assert.Equal(HttpStatusCode.Forbidden, await Send(HttpMethod.Put, id, "Admin", approverToken));
+
+        // Only the last admin is protected; the only approver can be removed.
+        Assert.Equal(HttpStatusCode.NoContent, await Send(HttpMethod.Delete, id, "Approver", admin.Token));
+        Assert.Equal(["User"], RolesIn(await GetToken(_client, "approver@example.com")));
+    }
+
+    [Fact]
     public async Task Unknown_user_or_role_returns_not_found()
     {
         var admin = await CreateAdmin("notfound@example.com");

@@ -128,6 +128,13 @@ namespace ChangeGuard.IdentityService.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "7d1e9b62-58c4-4f0b-8e36-c4a95d20be02",
                             Name = "User",
                             NormalizedName = "USER"
+                        },
+                        new
+                        {
+                            Id = new Guid("c2a7f3d8-1b46-4e9a-a5d1-93e80b6f7c03"),
+                            ConcurrencyStamp = "c2a7f3d8-1b46-4e9a-a5d1-93e80b6f7c03",
+                            Name = "Approver",
+                            NormalizedName = "APPROVER"
                         });
                 });
 

@@ -63,7 +63,7 @@ dotnet ef database update --project src/Services/ChangeRequestService
 - Taslağa varlık: `PUT` / `DELETE /api/change-requests/{id}/assets/{varlıkId}`. Eklerken Catalog'a (`Catalog:BaseUrl`) kullanıcının token'ıyla sorulur; varlığın adı ve türü kopyalanıp saklanır. Catalog 5 saniyede cevap vermezse veya hata dönerse 503.
 - `POST /api/change-requests/{id}/submit` ve `/cancel`. Aşama kuralları `ChangeRequest` sınıfındadır, ihlali 409 döner. Eşzamanlı değişiklikler PostgreSQL `xmin` ile yakalanır ve 409 döner. Gönderirken Catalog'a yeniden sorulmaz.
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner.
-- Roller `Admin` ve `User`, migration ile eklenir. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
+- Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
 - İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki kayıtlı kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
 - Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
@@ -82,8 +82,10 @@ Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 1
 
 ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, token doğrulama), Adım 17 (taslak açma, düzenleme, listeleme), Adım 18 (taslağa varlık ekleme), Adım 19 (gönderme ve iptal).
 
-Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu), Adım 22 (servis iskeleti), Adım 23 (zincir ve risk hesabı). Toplam 119 test geçiyor.
+Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu), Adım 22 (servis iskeleti), Adım 23 (zincir ve risk hesabı).
 
-**Sıradaki: 5. servis, Onay.** Kapsamı ve adımları henüz konuşulmadı. Onaylayanın gördüğü analiz sonucunun saklanıp saklanmayacağı burada kararlaştırılacak. Servis listesi ve sırası onaylandı: `docs/plan.md`.
+Onay: Adım 24 (Identity'ye `Approver` rolü) tamam. Toplam 120 test geçiyor.
+
+**Sıradaki: Adım 25, Onay servisinin iskeleti ve veritabanı.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
