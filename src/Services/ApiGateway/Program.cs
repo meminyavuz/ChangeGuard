@@ -33,6 +33,7 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseWebAppFiles();
 app.UseAuthentication();
 // After authentication, because users are counted one by one, and before authorization,
 // so that rejected requests count too.
@@ -41,5 +42,6 @@ app.UseAuthorization();
 
 app.MapReverseProxy();
 app.MapHealthChecks("/health").AllowAnonymous().DisableRateLimiting();
+app.MapWebAppPages();
 
 app.Run();

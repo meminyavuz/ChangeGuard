@@ -10,7 +10,7 @@ Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek gel
 - Birden fazla makul seçenek varsa artı ve eksileriyle göster, bir öneri yap.
 - Şu an ihtiyaç duyulmayan katman, paket veya soyutlama ekleme.
 - Hatayı önce başarısız bir testle göster, sonra düzelt.
-- `dotnet test` geçmeden commit etme. Commit ve push'tan önce onay al.
+- `dotnet test` ve arayüz değiştiyse `npm test` geçmeden commit etme. Commit ve push'tan önce onay al.
 - Commit mesajları İngilizce ve Conventional Commits biçiminde: `feat:`, `fix:`, `chore:`, `ci:`.
 
 ## Güvenlik
@@ -25,6 +25,7 @@ Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek gel
 - PostgreSQL 18, Docker Compose ile. Tek sunucu, servis başına ayrı veritabanı.
 - RabbitMQ 4, Docker Compose ile. Yönetici şifresi `.env` içinde `RABBITMQ_PASSWORD`.
 - EF Core + Npgsql, ASP.NET Core Identity, xUnit + Testcontainers.
+- Node.js 26 LTS ve npm, yalnızca web arayüzü için.
 - `dotnet-ef` yerel araç olarak `dotnet-tools.json` içinde.
 
 ## Komutlar
@@ -46,6 +47,10 @@ dotnet run --project src/Services/ApprovalService --launch-profile http   # http
 dotnet run --project src/Services/NotificationService --launch-profile http   # http://localhost:5248
 dotnet run --project src/Services/AuditService --launch-profile http   # http://localhost:5249
 dotnet run --project src/Services/ApiGateway --launch-profile http   # http://localhost:5250
+npm --prefix src/Web ci          # web arayüzünün paketleri, ilk kurulumda
+npm --prefix src/Web run dev     # http://localhost:5173, gateway 5250 açıkken
+npm --prefix src/Web run build   # tip kontrolü ve derleme
+npm --prefix src/Web test
 dotnet ef migrations add <Ad> --project src/Services/IdentityService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir Infrastructure/Persistence/Migrations
 ```
@@ -72,6 +77,9 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Denetim: Audit servisi bütün olayları (`#`) dinleyip `AuditEntries` tablosunda saklar; yeni bir olay türü için değişiklik gerekmez. `GET /api/audit-entries?type=&actorId=&from=&to=` yalnızca Admin. Değiştiren veya silen endpoint yoktur.
 - Gateway (`src/Services/ApiGateway`, YARP): yollar `appsettings.json` içindeki `ReverseProxy:Routes`, servis adresleri `ReverseProxy:Clusters` altında. Yeni bir endpoint yolu eklenince buraya da eklenmelidir, yoksa dışarıdan 404 döner. `/.well-known` bilerek yönlendirilmez, servisler onu doğrudan Identity'den alır. Veritabanı ve gizli ayarı yoktur.
 - İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`, şifre sıfırlama ve makine token'ı dahil), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
+- Web arayüzü: `src/Web` (React, TypeScript, Vite), metinleri Türkçe. Dockerfile derleyip gateway'in `wwwroot` klasörüne koyar, adres http://localhost:5250. `dotnet run` ile açılan gateway arayüzü sunmaz; geliştirirken `npm run dev` kullanılır (http://localhost:5173, `/api` isteklerini 5250'ye iletir). Gateway'de başka hiçbir şeyin cevaplamadığı adres arayüzü açar, `/api` ve `/.well-known` hariç. Content Security Policy yalnızca kendi dosyalarımızı çalıştırır; satır içi script ve stil kullanılmaz.
+- Arayüzde oturum: token `sessionStorage` içinde, yalnızca o sekmede durur. Süresi dolunca veya 401 gelince giriş ekranı açılır, adres değişmez. Token içindeki bilgi yalnızca göstermek içindir, yetkiye servisler karar verir. İstekler `useSession().request` ile atılır.
+- npm paketleri sabit sürümle eklenir ve kurulurken kendi programlarını çalıştıramaz (`.npmrc`).
 - Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
 - Kapsayıcılar: bütün servisler tek `Dockerfile` ile paketlenir (`SERVICE` argümanı), `apps` profiliyle açılır ve dışarıya yalnızca gateway açıktır. Yalnızca yerel kullanım içindir: servisler birbirine şifresiz bağlandığı için `Development` ortamında çalışır. Bağlantı bilgilerini `scripts/setup-databases.ps1`, Git'e girmeyen `.secrets/` klasörüne yazar; Identity'nin anahtarı user-secrets'tan salt okunur bağlanır. Başlatma komutunda kabuk (`sh`) kullanılmaz, çünkü adında `-` olan ayarları düşürür. Yeni servis eklenince `docker-compose.yml` dosyasına da eklenir.
 - İzleme ortak: `src/Shared/ChangeGuard.Monitoring`, her servis `builder.AddMonitoring()` ile kullanır (OpenTelemetry). İzler ve loglar `Monitoring:Endpoint` adresine (OTLP/gRPC) gider; ayar yoksa gönderilmez, geliştirme dışında `https` olmalıdır. Yerelde ekran Aspire Dashboard: http://localhost:18888, şifresizdir ve kapanınca verileri silinir. Ekran kapalıyken servisler çalışmaya devam eder. Metrik toplanmaz.
@@ -139,8 +147,10 @@ Tek komutla çalıştırma tamam: Adım 38 (Dockerfile, Compose `apps` profili, 
 
 Otomatik katalog tamam: Adım 41 (makine hesapları), Adım 42 (makine izinleri, onay durumunu okuma), Adım 43 (katalog eşitleme, yeni varlık türleri) ve Adım 44 (CI betiği, tanım dosyası, örnek CI adımı)..
 
-Servis başına RabbitMQ kullanıcısı tamam: Adım 45 (ayrı kullanıcılar, kuyrukları kurulum betiğinin oluşturması). Toplam 416 test geçiyor.
+Servis başına RabbitMQ kullanıcısı tamam: Adım 45 (ayrı kullanıcılar, kuyrukları kurulum betiğinin oluşturması)..
 
-**Sıradaki: henüz kararlaştırılmadı.** Öneri basit bir web arayüzü; önce tasarımı anlatılıp onay alınır.
+Web arayüzü başladı: Adım 46 (iskelet, giriş, talep listesi, Docker ve CI) tamam. .NET tarafında 428, arayüzde 15 test geçiyor.
+
+**Sıradaki: Adım 47, arayüzde talep oluşturma, etki zinciri ve risk, onaylama ve reddetme.** Sonra 48 katalog, bildirimler ve ekip takibi.
 
 Bir adım tamamlandığında bu bölümü güncelle.

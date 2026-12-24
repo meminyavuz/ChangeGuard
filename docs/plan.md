@@ -146,3 +146,13 @@ Adımlar:
 ## Mesajlaşma yetkileri
 
 - 45: Servis başına RabbitMQ kullanıcısı. Servis yalnızca kendi olaylarını gönderir ve kendi kuyruğunu okur.
+
+## Web arayüzü
+
+Projeyi API araçları olmadan, tarayıcıdan kullanmak için. React ve TypeScript ile yazılır, gateway ile aynı adresten sunulur.
+
+Adımlar:
+
+- 46: İskelet, giriş, talep listesi, Docker ve CI
+- 47: Talep oluşturma, etki zinciri ve risk, onaylama ve reddetme
+- 48: Katalog, bildirimler ve ekip takibi

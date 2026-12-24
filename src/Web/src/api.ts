@@ -1,0 +1,63 @@
+export class ApiError extends Error {
+  /** 0 when the server could not be reached. */
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+function describe(status: number): string {
+  switch (status) {
+    case 401: return 'Oturumun süresi doldu. Yeniden giriş yap.'
+    case 403: return 'Bu işlem için yetkin yok.'
+    case 404: return 'Kayıt bulunamadı.'
+    case 409: return 'Kayıt bu işleme uygun değil veya az önce değişti. Sayfayı yenileyip tekrar dene.'
+    case 429: return 'Çok fazla istek gönderildi. Bir dakika sonra tekrar dene.'
+    case 502:
+    case 503:
+    case 504: return 'Servis şu anda cevap veremiyor. Biraz sonra tekrar dene.'
+    default: return 'Beklenmeyen bir hata oluştu.'
+  }
+}
+
+export type RequestOptions = { method?: string; body?: unknown; token?: string; signal?: AbortSignal }
+
+export async function send<T>(path: string, { method, body, token, signal }: RequestOptions = {}): Promise<T> {
+  const headers = new Headers()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: method ?? 'GET',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ApiError(0, 'Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.')
+  }
+
+  if (!response.ok) throw new ApiError(response.status, describe(response.status))
+  return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+export type ChangeRequest = {
+  id: string
+  title: string
+  reason: string
+  ownerId: string
+  ownerEmail: string
+  status: 'Draft' | 'Submitted' | 'Cancelled'
+  createdAt: string
+  updatedAt: string
+  submittedAt: string | null
+  cancelledAt: string | null
+  assets: { id: string; name: string; type: string }[]
+}
+
+export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number }

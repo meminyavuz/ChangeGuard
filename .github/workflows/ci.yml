@@ -28,12 +28,36 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release
 
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/Web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/Web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
   build-images:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
-      # Compiles every service; only the last step depends on the chosen one.
+      # Compiles the web app and every service; only the last step depends on the chosen one.
       - name: Build image
         run: docker build --build-arg SERVICE=ApiGateway .

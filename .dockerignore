@@ -4,3 +4,5 @@
 !global.json
 **/bin
 **/obj
+**/node_modules
+**/dist
