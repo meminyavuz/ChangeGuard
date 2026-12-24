@@ -121,6 +121,6 @@ Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kull
 
 Tek komutla çalıştırma tamam: Adım 38 (Dockerfile, Compose `apps` profili, CI'da imaj derleme).
 
-**Sıradaki:** İzleme (bir isteğin servisler arasındaki yolu) veya şifre sıfırlama önerildi, kullanıcının seçimi bekleniyor. Kalan açıklar "Bilinen eksikler" bölümünde.
+**Sıradaki: Adım 39, izleme** (bir isteğin servisler ve kuyruk arasındaki yolunu tek ekranda görme). Kullanıcı onayladı, henüz başlanmadı. Ondan sonra şifre sıfırlama önerildi. Kalan açıklar "Bilinen eksikler" bölümünde.
 
 Bir adım tamamlandığında bu bölümü güncelle.
