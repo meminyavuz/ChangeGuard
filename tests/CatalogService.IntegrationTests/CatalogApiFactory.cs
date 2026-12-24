@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using ChangeGuard.CatalogService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -31,17 +33,25 @@ public class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         SecurityKey? key = null,
         string issuer = "changeguard-identity",
         string audience = "changeguard",
-        int expiresInMinutes = 15) =>
+        int expiresInMinutes = 15,
+        string role = "User") =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = audience,
+            Claims = new Dictionary<string, object> { ["role"] = role },
             NotBefore = DateTime.UtcNow.AddHours(-1),
             Expires = DateTime.UtcNow.AddMinutes(expiresInMinutes),
             SigningCredentials = new SigningCredentials(key ?? _identityKey, SecurityAlgorithms.RsaSha256)
         });
 
-    public Task InitializeAsync() => _postgres.StartAsync();
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync();
+
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+    }
 
     async Task IAsyncLifetime.DisposeAsync()
     {

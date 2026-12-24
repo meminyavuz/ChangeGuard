@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ChangeGuard.CatalogService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,9 @@ var connectionString = builder.Configuration.GetConnectionString("CatalogDb")
 var metadataAddress = builder.Configuration["Jwt:MetadataAddress"]
     ?? throw new InvalidOperationException("Setting 'Jwt:MetadataAddress' is missing.");
 
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 builder.Services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -23,6 +27,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             ValidIssuer = "changeguard-identity",
             ValidAudience = "changeguard",
+            RoleClaimType = "role",
             ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
             ClockSkew = TimeSpan.FromSeconds(30)
         };
@@ -37,6 +42,7 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
