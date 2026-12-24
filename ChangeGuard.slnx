@@ -4,4 +4,8 @@
   <Folder Name="/src/Services/IdentityService/">
     <Project Path="src/Services/IdentityService/ChangeGuard.IdentityService.csproj" />
   </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/IdentityService.IntegrationTests/">
+    <Project Path="tests/IdentityService.IntegrationTests/ChangeGuard.IdentityService.IntegrationTests.csproj" />
+  </Folder>
 </Solution>
