@@ -66,7 +66,9 @@ dotnet ef database update --project src/Services/NotificationService
 - Olaylar ortak: `src/Shared/ChangeGuard.Messaging`. `db.AddEvent(...)` olayı asıl değişiklikle birlikte `OutboxMessages` tablosuna yazar, arka plandaki `OutboxPublisher` RabbitMQ'daki `changeguard.events` exchange'ine gönderip satırı siler. Olay iki kez gelebilir; dinleyen servis `MessageId` ile tekrarı ayıklamalıdır. RabbitMQ kapalıyken servis çalışmaya devam eder.
 - Onay servisinin olayları: `approval.started` ve `approval.completed` (etkilenen ekiplerle birlikte).
 - Ekip takibi: `GET` / `POST /api/team-subscriptions` ve `DELETE /api/team-subscriptions/{id}`. Herkes yalnızca kendi takibini görür ve siler. Ekip adı düz metindir, büyük/küçük harf fark etmez; tekrarında 409.
-- Testlerdeki sahte Identity ve token üretimi ortak: `tests/ChangeGuard.Testing`.
+- Olay dinleme ortak: `builder.AddEventConsumer<THandler>(kuyruk, olay türleri)`. Okunamayan olay (`JsonException`) `<kuyruk>.dead` kuyruğuna ayrılır, diğer hatalarda olay 3 saniye sonra yeniden denenir. Kuyruk, dinleyen servis ilk açıldığında oluşur; ondan önceki olaylar o servise ulaşmaz.
+- Bildirimler: `GET /api/notifications?unreadOnly=` ve `PUT /api/notifications/{id}/read`, herkes yalnızca kendisininkini görür. Onay başlayınca ve sonuçlanınca etkilenen ekipleri takip edenlere, sonuçlanınca ayrıca talebin sahibine gider. Olay ve kullanıcı birlikte benzersizdir, tekrar gelen olay ikinci bildirim oluşturmaz.
+- Testlerdeki sahte Identity, token üretimi ve durdurulup açılabilen RabbitMQ (`TestBroker`) ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - Toplu sorgu: `POST /api/assets/dependents/search` (1-500 kimlik), verilen varlıklardan en az birini doğrudan kullananları döner. Catalog'da olmayanlar `missingAssetIds` içinde bildirilir.
@@ -77,7 +79,7 @@ dotnet ef database update --project src/Services/NotificationService
 - Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
 - İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki kayıtlı kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
-- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`, Approval için `ConnectionStrings:ApprovalDb` ve `RabbitMq:Password`, Notification için `ConnectionStrings:NotificationDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
+- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`, Approval için `ConnectionStrings:ApprovalDb` ve `RabbitMq:Password`, Notification için `ConnectionStrings:NotificationDb` ve `RabbitMq:Password`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
 - `Microsoft.Bcl.Cryptography` 10.0.16 bilerek doğrudan eklendi: JwtBearer'ın dolaylı getirdiği 10.0.2'de GHSA-jhxf-6qff-p2jg açığı var. Üst paket düzeltilmiş sürümü isteyene kadar kaldırma.
 
 ## Bilinen eksikler
@@ -97,8 +99,8 @@ Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığ
 
 Onay ilk sürümü tamam: Adım 24 (Identity'ye `Approver` rolü), Adım 25 (servis iskeleti, veritabanı), Adım 26 (onay başlatma), Adım 27 (onaylama ve reddetme).
 
-Bildirim başladı: Adım 28 (RabbitMQ, Onay servisinin olayları), Adım 29 (servis iskeleti, veritabanı), Adım 30 (ekip takip etme) tamam. Toplam 175 test geçiyor.
+Bildirim ilk sürümü tamam: Adım 28 (RabbitMQ, Onay servisinin olayları), Adım 29 (servis iskeleti, veritabanı), Adım 30 (ekip takip etme), Adım 31 (olayları dinleme, bildirim listesi, okundu işareti). Toplam 185 test geçiyor.
 
-**Sıradaki: Adım 31, olayları dinleme, bildirim listesi ve okundu işareti.** Kapsam ve adımlar: `docs/plan.md`.
+**Sıradaki: 7. servis, Denetim Kaydı.** Kapsamı henüz konuşulmadı. Hangi işlemlerin kaydedileceği ve kimin göreceği kullanıcıya sorulacak. Olaylar için RabbitMQ altyapısı hazır.
 
 Bir adım tamamlandığında bu bölümü güncelle.

@@ -1,27 +1,18 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
-using System.Net.Sockets;
 using System.Text.Json;
 using ChangeGuard.Testing;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
-using Testcontainers.RabbitMq;
 
 namespace ChangeGuard.ApprovalService.IntegrationTests;
 
 public class MessagingApiFactory : ApprovalApiFactory
 {
-    private static readonly int Port = FindFreePort();
+    public TestBroker Broker { get; } = new();
 
-    // The port is fixed so that it stays the same when the broker is restarted.
-    public RabbitMqContainer Broker { get; } = new RabbitMqBuilder("rabbitmq:4")
-        .WithUsername("test")
-        .WithPassword("test")
-        .WithPortBinding(Port, 5672)
-        .Build();
-
-    protected override int RabbitMqPort => Port;
+    protected override int RabbitMqPort => Broker.Port;
 
     public override async Task InitializeAsync()
     {
@@ -34,13 +25,6 @@ public class MessagingApiFactory : ApprovalApiFactory
         await base.DisposeAsync();
         await Broker.DisposeAsync();
     }
-
-    private static int FindFreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
 }
 
 public class EventPublishingTests(MessagingApiFactory factory) : IClassFixture<MessagingApiFactory>
@@ -50,12 +34,9 @@ public class EventPublishingTests(MessagingApiFactory factory) : IClassFixture<M
 
     private record Message(string? Id, string RoutingKey, JsonElement Body);
 
-    private async Task<IConnection> Connect() =>
-        await new ConnectionFactory { Uri = new Uri(factory.Broker.GetConnectionString()) }.CreateConnectionAsync();
-
     private async Task<Message[]> Receive(int count)
     {
-        await using var connection = await Connect();
+        await using var connection = await factory.Broker.ConnectAsync();
         await using var channel = await connection.CreateChannelAsync();
         var messages = new ConcurrentQueue<Message>();
         var consumer = new AsyncEventingBasicConsumer(channel);
@@ -80,7 +61,7 @@ public class EventPublishingTests(MessagingApiFactory factory) : IClassFixture<M
     [Fact]
     public async Task Events_are_published_even_when_the_broker_was_down()
     {
-        await using (var connection = await Connect())
+        await using (var connection = await factory.Broker.ConnectAsync())
         await using (var channel = await connection.CreateChannelAsync())
         {
             await channel.ExchangeDeclareAsync("changeguard.events", ExchangeType.Topic, durable: true);

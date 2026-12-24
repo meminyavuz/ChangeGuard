@@ -11,8 +11,8 @@ Kurumsal sistemlerde bir değişiklik yapılmadan önce neleri etkileyeceğini, 
 | 3 | Değişiklik Talebi | Kim, neyi, neden değiştirmek istiyor? | İlk sürümü hazır |
 | 4 | Etki Analizi | Bu değişiklik neleri etkiler, ne kadar riskli? | İlk sürümü hazır |
 | 5 | Onay | Kim onaylamalı, onayladı mı? | İlk sürümü hazır |
-| 6 | Bildirim | Etkilenen ekiplere kim haber verecek? | Sırada |
-| 7 | Denetim Kaydı | Kim, ne zaman, ne yaptı? | |
+| 6 | Bildirim | Etkilenen ekiplere kim haber verecek? | İlk sürümü hazır |
+| 7 | Denetim Kaydı | Kim, ne zaman, ne yaptı? | Sırada |
 | 8 | API Gateway | Dışarıdan gelen istek hangi servise gidecek? | |
 
 Sıra bağımlılığa göredir: her servis öncekilerin bilgisini kullanır. İlk 4 servis bitince projenin ana fikri çalışır.
