@@ -6,6 +6,7 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence;
 public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
 {
     public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<AssetDependency> AssetDependencies => Set<AssetDependency>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -17,6 +18,13 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
             asset.Property(a => a.Type).HasConversion<string>().HasMaxLength(20);
             asset.Property(a => a.OwnerTeam).HasMaxLength(Asset.OwnerTeamMaxLength);
             asset.HasIndex(a => new { a.Type, a.NormalizedName }).IsUnique();
+        });
+
+        builder.Entity<AssetDependency>(dependency =>
+        {
+            dependency.HasKey(d => new { d.AssetId, d.DependsOnId });
+            dependency.HasOne<Asset>().WithMany().HasForeignKey(d => d.AssetId).OnDelete(DeleteBehavior.Cascade);
+            dependency.HasOne<Asset>().WithMany().HasForeignKey(d => d.DependsOnId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

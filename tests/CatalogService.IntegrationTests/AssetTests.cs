@@ -1,23 +1,14 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace ChangeGuard.CatalogService.IntegrationTests;
 
 public class AssetTests(CatalogApiFactory factory) : IClassFixture<CatalogApiFactory>
 {
-    private readonly HttpClient _admin = CreateClient(factory, "Admin");
-    private readonly HttpClient _user = CreateClient(factory, "User");
+    private readonly HttpClient _admin = factory.CreateClientAs("Admin");
+    private readonly HttpClient _user = factory.CreateClientAs("User");
 
     private record AssetResponse(Guid Id, string Name, string Type, string OwnerTeam);
-
-    private static HttpClient CreateClient(CatalogApiFactory factory, string role)
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", factory.CreateToken(role: role));
-        return client;
-    }
 
     private static object Body(string? name, string? type = "Table", string? ownerTeam = "Sales") =>
         new { name, type, ownerTeam };
@@ -132,9 +123,7 @@ public class AssetListTests(CatalogApiFactory factory) : IClassFixture<CatalogAp
     [Fact]
     public async Task List_is_sorted_filtered_and_paged()
     {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", factory.CreateToken(role: "Admin"));
+        var client = factory.CreateClientAs("Admin");
         foreach (var (name, type) in new[] { ("c", "Table"), ("A", "Table"), ("b", "Table"), ("aa", "Report") })
         {
             var response = await client.PostAsJsonAsync("/api/assets", new { name, type, ownerTeam = "Sales" });

@@ -21,7 +21,7 @@ public record AssetPageResponse(IReadOnlyList<AssetResponse> Items, int Page, in
 [Route("api/assets")]
 public class AssetsController(CatalogDbContext db) : ControllerBase
 {
-    private const string AdminRole = "Admin";
+    public const string AdminRole = "Admin";
 
     [HttpGet]
     public async Task<ActionResult<AssetPageResponse>> List(
@@ -75,6 +75,24 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
         asset.Update(request.Name, request.Type!.Value, request.OwnerTeam);
 
         return await TrySaveAsync() ? NoContent() : DuplicateAsset();
+    }
+
+    [Authorize(Roles = AdminRole)]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        try
+        {
+            var deleted = await db.Assets.Where(a => a.Id == id).ExecuteDeleteAsync();
+            return deleted == 0 ? NotFound() : NoContent();
+        }
+        catch (PostgresException ex) when (
+            ex.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                detail: "Other assets depend on this asset. Remove those dependencies first.");
+        }
     }
 
     // The unique index decides, so two simultaneous requests cannot both succeed.

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using ChangeGuard.CatalogService.Infrastructure.Persistence;
@@ -28,6 +29,13 @@ public class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(
                 JwtBearerDefaults.AuthenticationScheme,
                 options => options.BackchannelHttpHandler = new FakeIdentity(_identityKey)));
+
+    public HttpClient CreateClientAs(string role)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken(role: role));
+        return client;
+    }
 
     public string CreateToken(
         SecurityKey? key = null,

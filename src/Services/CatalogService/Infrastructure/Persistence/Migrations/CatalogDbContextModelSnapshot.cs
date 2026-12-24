@@ -54,6 +54,36 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Assets");
                 });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.AssetDependency", b =>
+                {
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DependsOnId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AssetId", "DependsOnId");
+
+                    b.HasIndex("DependsOnId");
+
+                    b.ToTable("AssetDependencies");
+                });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.AssetDependency", b =>
+                {
+                    b.HasOne("ChangeGuard.CatalogService.Domain.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ChangeGuard.CatalogService.Domain.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("DependsOnId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }

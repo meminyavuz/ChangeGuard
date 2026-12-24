@@ -50,6 +50,7 @@ dotnet ef database update --project src/Services/CatalogService
 - Identity açık anahtarını `/.well-known/openid-configuration` ve `/.well-known/jwks.json` ile yayınlar. Diğer servisler `Jwt:MetadataAddress` ayarındaki adresten alıp önbellekte tutar.
 - Catalog'da her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
+- Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner.
 - Roller `Admin` ve `User`, migration ile eklenir. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
@@ -66,8 +67,8 @@ dotnet ef database update --project src/Services/CatalogService
 
 Adım 1-11 tamam, son özellik commit'i `6b4fdfa`: health check, PostgreSQL, Identity tabloları, register, login, `/api/auth/me`, GitHub Actions ile CI, rol tabanlı yetkilendirme (RBAC). 20 entegrasyon testi geçiyor.
 
-Catalog: Adım 12 (iskelet, veritabanı, `/health`), Adım 13 (token doğrulama) ve Adım 14 (varlık ekleme, değiştirme, listeleme) tamam. Toplam 46 test geçiyor.
+Catalog ilk sürümü tamam: Adım 12 (iskelet, veritabanı, `/health`), Adım 13 (token doğrulama), Adım 14 (varlıklar), Adım 15 (bağımlılıklar ve varlık silme). Toplam 54 test geçiyor.
 
-**Sıradaki: Adım 15, Catalog'da bağımlılık ekleme ve sorgulama.** Tasarımı henüz onaylanmadı; varlık silme davranışı da bu adımda kararlaştırılacak. Servis listesi ve sırası onaylandı: `docs/plan.md`.
+**Sıradaki: 3. servis, Değişiklik Talebi.** Kapsamı ve adımları henüz konuşulmadı. Servis listesi ve sırası onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
