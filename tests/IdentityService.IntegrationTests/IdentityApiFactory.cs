@@ -22,9 +22,11 @@ public class FakeEmailSender : IEmailSender
 {
     private readonly ConcurrentQueue<SentEmail> _sent = new();
 
+    public bool Down { get; set; }
+
     public Task SendAsync(string to, string subject, string text, CancellationToken cancellationToken)
     {
-        if (to.StartsWith("undeliverable"))
+        if (Down || to.StartsWith("undeliverable"))
         {
             throw new EmailNotSentException("No answer", new IOException());
         }

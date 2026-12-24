@@ -64,13 +64,13 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - `POST /api/change-requests/{id}/approval` onayı başlatır (talebin sahibi veya Approver); o anki etki `jsonb` kolonunda saklanır. Talep başına tek onay kaydı vardır. Impact çağrısının sınırı 20 saniyedir, çünkü analiz 15 saniye sürebilir.
 - Karar: `POST /api/change-requests/{id}/approval/approve` ve `/reject` (gerekçe zorunlu), yalnızca Approver ve talebin sahibi olmayan (403). Low ve Medium 1, High ve Unknown 2 onay ister; tek ret reddeder. Kurallar `Approval` sınıfındadır, ihlali 409. Her kararda talebin hâlâ gönderilmiş olduğu ChangeRequest'e sorulur. Eşzamanlı kararlardan biri 409 alır, tekrar denenir.
 - Olaylar ortak: `src/Shared/ChangeGuard.Messaging`. `db.AddEvent(tür, kişi, içerik)` olayı ve işlemi yapanı (`actor`) asıl değişiklikle birlikte `OutboxMessages` tablosuna yazar, arka plandaki `OutboxPublisher` RabbitMQ'daki `changeguard.events` exchange'ine gönderip satırı siler. Olay iki kez gelebilir; dinleyen servis `MessageId` ile tekrarı ayıklamalıdır. RabbitMQ kapalıyken servis çalışmaya devam eder.
-- Olaylar: Identity `role.granted`, `role.revoked`; Catalog `asset.created`, `asset.updated` (eski değerlerle), `asset.deleted`, `dependency.added`, `dependency.removed`; ChangeRequest `change-request.submitted`, `change-request.cancelled`; Onay `approval.started`, `approval.decided`, `approval.completed`. Hiçbir şey değişmediyse olay gönderilmez. Hiç gönderilmemiş taslağın iptali gizli kalır, olay üretmez.
+- Olaylar: Identity `role.granted`, `role.revoked`, `password.reset`; Catalog `asset.created`, `asset.updated` (eski değerlerle), `asset.deleted`, `dependency.added`, `dependency.removed`; ChangeRequest `change-request.submitted`, `change-request.cancelled`; Onay `approval.started`, `approval.decided`, `approval.completed`. Hiçbir şey değişmediyse olay gönderilmez. Hiç gönderilmemiş taslağın iptali gizli kalır, olay üretmez.
 - Ekip takibi: `GET` / `POST /api/team-subscriptions` ve `DELETE /api/team-subscriptions/{id}`. Herkes yalnızca kendi takibini görür ve siler. Ekip adı düz metindir, büyük/küçük harf fark etmez; tekrarında 409.
 - Olay dinleme ortak: `builder.AddEventConsumer<THandler>(kuyruk, olay türleri)`. Okunamayan olay (`JsonException`) `<kuyruk>.dead` kuyruğuna ayrılır, diğer hatalarda olay 3 saniye sonra yeniden denenir. Kuyruk, dinleyen servis ilk açıldığında oluşur; ondan önceki olaylar o servise ulaşmaz.
 - Bildirimler: `GET /api/notifications?unreadOnly=` ve `PUT /api/notifications/{id}/read`, herkes yalnızca kendisininkini görür. Onay başlayınca ve sonuçlanınca etkilenen ekipleri takip edenlere, sonuçlanınca ayrıca talebin sahibine gider. Olay ve kullanıcı birlikte benzersizdir, tekrar gelen olay ikinci bildirim oluşturmaz.
 - Denetim: Audit servisi bütün olayları (`#`) dinleyip `AuditEntries` tablosunda saklar; yeni bir olay türü için değişiklik gerekmez. `GET /api/audit-entries?type=&actorId=&from=&to=` yalnızca Admin. Değiştiren veya silen endpoint yoktur.
 - Gateway (`src/Services/ApiGateway`, YARP): yollar `appsettings.json` içindeki `ReverseProxy:Routes`, servis adresleri `ReverseProxy:Clusters` altında. Yeni bir endpoint yolu eklenince buraya da eklenmelidir, yoksa dışarıdan 404 döner. `/.well-known` bilerek yönlendirilmez, servisler onu doğrudan Identity'den alır. Veritabanı ve gizli ayarı yoktur.
-- İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
+- İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`, şifre sıfırlama dahil), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
 - Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
 - Kapsayıcılar: bütün servisler tek `Dockerfile` ile paketlenir (`SERVICE` argümanı), `apps` profiliyle açılır ve dışarıya yalnızca gateway açıktır. Yalnızca yerel kullanım içindir: servisler birbirine şifresiz bağlandığı için `Development` ortamında çalışır. Bağlantı bilgilerini `scripts/setup-databases.ps1`, Git'e girmeyen `.secrets/` klasörüne yazar; Identity'nin anahtarı user-secrets'tan salt okunur bağlanır. Başlatma komutunda kabuk (`sh`) kullanılmaz, çünkü adında `-` olan ayarları düşürür. Yeni servis eklenince `docker-compose.yml` dosyasına da eklenir.
 - İzleme ortak: `src/Shared/ChangeGuard.Monitoring`, her servis `builder.AddMonitoring()` ile kullanır (OpenTelemetry). İzler ve loglar `Monitoring:Endpoint` adresine (OTLP/gRPC) gider; ayar yoksa gönderilmez, geliştirme dışında `https` olmalıdır. Yerelde ekran Aspire Dashboard: http://localhost:18888, şifresizdir ve kapanınca verileri silinir. Ekran kapalıyken servisler çalışmaya devam eder. Metrik toplanmaz.
@@ -83,6 +83,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Taslağa varlık: `PUT` / `DELETE /api/change-requests/{id}/assets/{varlıkId}`. Eklerken Catalog'a (`Catalog:BaseUrl`) kullanıcının token'ıyla sorulur; varlığın adı ve türü kopyalanıp saklanır. Catalog 5 saniyede cevap vermezse veya hata dönerse 503.
 - `POST /api/change-requests/{id}/submit` ve `/cancel`. Aşama kuralları `ChangeRequest` sınıfındadır, ihlali 409 döner. Eşzamanlı değişiklikler PostgreSQL `xmin` ile yakalanır ve 409 döner. Gönderirken Catalog'a yeniden sorulmaz.
 - Kayıt iki adımlıdır: `POST /api/auth/register` yalnızca e-posta alır ve hesap olsa da olmasa da aynı 202'yi döner; e-postayla kod gider. `POST /api/auth/confirm` kod ve şifreyle hesabı oluşturur. Şifre bilerek ikinci adımdadır, yoksa başkasının adresiyle kaydolan biri onun onaylamasını bekleyebilirdi. Kod 24 saat geçerli, tek kullanımlık, veritabanında yalnızca özeti durur. Adres başına saatte en fazla 5 e-posta.
+- Şifre sıfırlama iki adımlıdır: `POST /api/auth/forgot-password` yalnızca e-posta alır, hesap olsa da olmasa da aynı 202'yi döner ve ikisinde de e-posta gider. `POST /api/auth/reset-password` kod ve yeni şifreyi alır (204). Kod 1 saat geçerli, tek kullanımlık, `PasswordResetRequests` tablosunda yalnızca özeti durur; adres başına saatte en fazla 5 e-posta. Kod istekteki adrese değil, hesapta kayıtlı adrese gider, çünkü farklı karakterler aynı harfe dönüşebilir. Şifre değişince kilit kalkar, adresin diğer kodları silinir ve haber e-postası gider.
 - E-posta `Smtp` ayarlarıyla MailKit üzerinden gider; geliştirme dışında şifreli bağlantı (STARTTLS) zorunludur. Yerelde Mailpit hepsini yakalar: http://localhost:8025. Gönderilemezse 503 döner, hiçbir şey kaydedilmez.
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner. Hesap yoksa veya kilitliyse de şifre özeti hesaplanır, cevap süresi hesabı belli etmesin diye.
 - Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
@@ -94,7 +95,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 ## Bilinen eksikler
 
 - Servisler aynı RabbitMQ kullanıcısını kullanıyor: ele geçirilen bir servis başka bir servisin adına olay gönderebilir.
-- Şifre sıfırlama yok: şifresini unutan kullanıcı hesabına giremez.
+- Şifre değişince eski token hemen geçersiz olmaz, süresi bitene kadar (en fazla 15 dakika) çalışır.
 - Yanlış şifre denemesi kayıtlı hesapta veritabanına yazdığı için birkaç milisaniye daha uzun sürebilir.
 - İstek sınırı sayaçları gateway'in belleğindedir: birden fazla gateway çalışırsa her biri ayrı sayar. Gateway'in önüne başka bir proxy konursa bütün istekler aynı IP'den görünür, o zaman forwarded headers ayarı gerekir.
 - Yerelde servislere gateway'i atlayarak doğrudan da ulaşılabilir. Yayına alırken dışarıya yalnızca gateway açılmalıdır.
@@ -124,8 +125,10 @@ Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kull
 
 Tek komutla çalıştırma tamam: Adım 38 (Dockerfile, Compose `apps` profili, CI'da imaj derleme).
 
-İzleme tamam: Adım 39 (ortak izleme kitaplığı, izin olaylarla taşınması, Aspire Dashboard). Toplam 272 test geçiyor.
+İzleme tamam: Adım 39 (ortak izleme kitaplığı, izin olaylarla taşınması, Aspire Dashboard).
 
-**Sıradaki: şifre sıfırlama önerildi**, tasarımı henüz konuşulmadı. Kalan açıklar "Bilinen eksikler" bölümünde.
+Şifre sıfırlama tamam: Adım 40 (e-postayla gelen kodla yeni şifre). Toplam 293 test geçiyor.
+
+**Sıradaki adım henüz seçilmedi.** Kalan açıklar "Bilinen eksikler" bölümünde.
 
 Bir adım tamamlandığında bu bölümü güncelle.

@@ -10,6 +10,7 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<RegistrationRequest> RegistrationRequests => Set<RegistrationRequest>();
+    public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -25,6 +26,14 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
         {
             request.Property(r => r.Id).ValueGeneratedNever();
             request.Property(r => r.Email).HasMaxLength(256);
+            request.Property(r => r.NormalizedEmail).HasMaxLength(256);
+            request.HasIndex(r => new { r.NormalizedEmail, r.CreatedAt });
+            request.HasIndex(r => r.CodeHash).IsUnique();
+        });
+
+        builder.Entity<PasswordResetRequest>(request =>
+        {
+            request.Property(r => r.Id).ValueGeneratedNever();
             request.Property(r => r.NormalizedEmail).HasMaxLength(256);
             request.HasIndex(r => new { r.NormalizedEmail, r.CreatedAt });
             request.HasIndex(r => r.CodeHash).IsUnique();

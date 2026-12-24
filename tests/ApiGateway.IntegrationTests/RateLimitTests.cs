@@ -47,6 +47,17 @@ public class RateLimitTests(GatewayFactory factory) : IClassFixture<GatewayFacto
     }
 
     [Fact]
+    public async Task Password_resets_are_limited_like_sign_ins()
+    {
+        var attacker = Client("203.0.113.9");
+        var actions = new Queue<string>(["forgot-password", "reset-password", "forgot-password"]);
+
+        Assert.Equal(
+            [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests],
+            await Repeat(3, () => attacker.PostAsJsonAsync($"/api/auth/{actions.Dequeue()}", new { })));
+    }
+
+    [Fact]
     public async Task Changing_the_address_inside_an_ipv6_network_does_not_help()
     {
         var results = new List<HttpStatusCode>();

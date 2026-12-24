@@ -1,19 +1,16 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Cryptography;
-using System.Text;
 using ChangeGuard.IdentityService.Infrastructure.Email;
 using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
+using ChangeGuard.IdentityService.Infrastructure.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using MimeKit;
 using Npgsql;
 
 namespace ChangeGuard.IdentityService.Controllers;
 
-public record RegisterRequest([Required, EmailAddress, StringLength(256)] string Email);
+public record RegisterRequest([Required, EmailAddress, Mailbox, StringLength(256)] string Email);
 
 public record ConfirmRequest([Required, StringLength(100)] string Code, [Required] string Password);
 
@@ -36,12 +33,6 @@ public class RegistrationController(
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
-        if (!MailboxAddress.TryParse(request.Email, out var mailbox) || mailbox.Address != request.Email)
-        {
-            ModelState.AddModelError(nameof(request.Email), "The email address is not valid.");
-            return ValidationProblem(ModelState);
-        }
-
         var now = DateTimeOffset.UtcNow;
         var normalizedEmail = userManager.NormalizeEmail(request.Email)!;
         await db.RegistrationRequests.Where(r => r.CreatedAt < now - CodeLifetime).ExecuteDeleteAsync(cancellationToken);
@@ -51,12 +42,12 @@ public class RegistrationController(
         if (recent < MaxEmailsPerHour)
         {
             var hasAccount = await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
-            var code = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+            var code = EmailCode.Create();
 
             // Saved only when the email was sent, so a failed attempt does not count.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             db.RegistrationRequests.Add(new RegistrationRequest(
-                request.Email, normalizedEmail, hasAccount ? null : Hash(code)));
+                request.Email, normalizedEmail, hasAccount ? null : EmailCode.Hash(code)));
             await db.SaveChangesAsync(cancellationToken);
             try
             {
@@ -81,7 +72,7 @@ public class RegistrationController(
     [HttpPost("confirm")]
     public async Task<IActionResult> Confirm(ConfirmRequest request)
     {
-        var codeHash = Hash(request.Code);
+        var codeHash = EmailCode.Hash(request.Code);
         var oldest = DateTimeOffset.UtcNow - CodeLifetime;
         var registration = await db.RegistrationRequests.AsNoTracking()
             .SingleOrDefaultAsync(r => r.CodeHash == codeHash && r.CreatedAt > oldest);
@@ -139,8 +130,6 @@ public class RegistrationController(
         await transaction.CommitAsync();
         return StatusCode(StatusCodes.Status201Created, new { user.Id, user.Email });
     }
-
-    private static byte[] Hash(string code) => SHA256.HashData(Encoding.UTF8.GetBytes(code));
 
     private ObjectResult InvalidCode() => Problem(
         statusCode: StatusCodes.Status400BadRequest,
