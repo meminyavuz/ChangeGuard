@@ -16,6 +16,9 @@
   <Folder Name="/src/Services/ImpactService/">
     <Project Path="src/Services/ImpactService/ChangeGuard.ImpactService.csproj" />
   </Folder>
+  <Folder Name="/src/Services/NotificationService/">
+    <Project Path="src/Services/NotificationService/ChangeGuard.NotificationService.csproj" />
+  </Folder>
   <Folder Name="/src/Shared/">
     <Project Path="src/Shared/ChangeGuard.Authentication/ChangeGuard.Authentication.csproj" />
     <Project Path="src/Shared/ChangeGuard.Messaging/ChangeGuard.Messaging.csproj" />
@@ -38,5 +41,8 @@
   </Folder>
   <Folder Name="/tests/ImpactService.IntegrationTests/">
     <Project Path="tests/ImpactService.IntegrationTests/ChangeGuard.ImpactService.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/NotificationService.IntegrationTests/">
+    <Project Path="tests/NotificationService.IntegrationTests/ChangeGuard.NotificationService.IntegrationTests.csproj" />
   </Folder>
 </Solution>
