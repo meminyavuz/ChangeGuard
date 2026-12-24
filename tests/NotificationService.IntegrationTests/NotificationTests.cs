@@ -1,9 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using ChangeGuard.NotificationService.Infrastructure.Persistence;
 using ChangeGuard.Testing;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace ChangeGuard.NotificationService.IntegrationTests;
 
@@ -156,10 +153,10 @@ public class NotificationTests(MessagingApiFactory factory) : IClassFixture<Mess
     public async Task Event_is_kept_while_the_database_fails_and_the_broker_restarts()
     {
         var follower = await Follower("follower");
-        await Sql("""ALTER TABLE "Notifications" RENAME TO "Unavailable" """);
+        await factory.Database.ExecuteAsAdminAsync("""ALTER TABLE "Notifications" RENAME TO "Unavailable" """);
         await Publish("approval.started", Started(Guid.NewGuid(), Team));
         await Task.Delay(1000);
-        await Sql("""ALTER TABLE "Unavailable" RENAME TO "Notifications" """);
+        await factory.Database.ExecuteAsAdminAsync("""ALTER TABLE "Unavailable" RENAME TO "Notifications" """);
         await WaitFor(follower, 1);
 
         await factory.Broker.StopAsync();
@@ -168,12 +165,6 @@ public class NotificationTests(MessagingApiFactory factory) : IClassFixture<Mess
         await Publish("approval.started", Started(Guid.NewGuid(), Team));
 
         await WaitFor(follower, 2);
-    }
-
-    private async Task Sql(string sql)
-    {
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().Database.ExecuteSqlRawAsync(sql);
     }
 
     [Fact]

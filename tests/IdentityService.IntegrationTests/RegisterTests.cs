@@ -4,32 +4,23 @@ using ChangeGuard.Testing;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 
 namespace ChangeGuard.IdentityService.IntegrationTests;
 
 public class IdentityApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+    public TestDatabase Database { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseEnvironment("Testing").UseBroker().UseSetting("ConnectionStrings:IdentityDb", _postgres.GetConnectionString()).UseSetting("Jwt:PrivateKey", Convert.ToBase64String(System.Security.Cryptography.RSA.Create(2048).ExportPkcs8PrivateKey()));
+        builder.UseEnvironment("Testing").UseBroker().UseSetting("ConnectionStrings:IdentityDb", Database.ServiceConnectionString).UseSetting("Jwt:PrivateKey", Convert.ToBase64String(System.Security.Cryptography.RSA.Create(2048).ExportPkcs8PrivateKey()));
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync();
-
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        await db.Database.MigrateAsync();
-    }
+    public Task InitializeAsync() => Database.StartAsync<IdentityDbContext>();
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
-        await _postgres.DisposeAsync();
+        await Database.DisposeAsync();
     }
 }
 

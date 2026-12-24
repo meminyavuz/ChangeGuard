@@ -108,3 +108,7 @@ Adımlar:
 
 - 34: Yönlendirme ve token kontrolü
 - 35: İstek sınırı
+
+## Güvenlik sıkılaştırma
+
+- 36: Servis başına veritabanı kullanıcısı. Servis yalnızca kendi veritabanına erişir, Denetim servisi kayıtları değiştiremez ve silemez.

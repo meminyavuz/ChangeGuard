@@ -2,15 +2,13 @@ using ChangeGuard.NotificationService.Infrastructure.Persistence;
 using ChangeGuard.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 
 namespace ChangeGuard.NotificationService.IntegrationTests;
 
 public class NotificationApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+    public TestDatabase Database { get; } = new();
 
     public TestIdentity Identity { get; } = new();
 
@@ -20,7 +18,7 @@ public class NotificationApiFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         builder
             .UseEnvironment("Testing")
-            .UseSetting("ConnectionStrings:NotificationDb", _postgres.GetConnectionString())
+            .UseSetting("ConnectionStrings:NotificationDb", Database.ServiceConnectionString)
             .UseBroker(RabbitMqPort);
         Identity.Configure(builder);
     }
@@ -28,17 +26,11 @@ public class NotificationApiFactory : WebApplicationFactory<Program>, IAsyncLife
     public HttpClient CreateClientAs(string email, string role = "User") =>
         Identity.SignIn(CreateClient(), email, role);
 
-    public virtual async Task InitializeAsync()
-    {
-        await _postgres.StartAsync();
-
-        using var scope = Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().Database.MigrateAsync();
-    }
+    public virtual Task InitializeAsync() => Database.StartAsync<NotificationDbContext>();
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await DisposeAsync();
-        await _postgres.DisposeAsync();
+        await Database.DisposeAsync();
     }
 }

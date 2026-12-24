@@ -7,7 +7,6 @@ using ChangeGuard.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Npgsql;
@@ -187,8 +186,7 @@ public class RoleTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFa
     [Fact]
     public async Task Migration_gives_existing_users_the_user_role()
     {
-        var connection = new NpgsqlConnectionStringBuilder(
-            factory.Services.GetRequiredService<IConfiguration>().GetConnectionString("IdentityDb"))
+        var connection = new NpgsqlConnectionStringBuilder(factory.Database.AdminConnectionString)
         {
             Database = "existing_users"
         };

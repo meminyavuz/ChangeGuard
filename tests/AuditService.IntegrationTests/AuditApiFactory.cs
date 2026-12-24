@@ -2,15 +2,13 @@ using ChangeGuard.AuditService.Infrastructure.Persistence;
 using ChangeGuard.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 
 namespace ChangeGuard.AuditService.IntegrationTests;
 
 public class AuditApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+    public TestDatabase Database { get; } = new("SELECT, INSERT");
 
     public TestIdentity Identity { get; } = new();
 
@@ -20,7 +18,7 @@ public class AuditApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder
             .UseEnvironment("Testing")
-            .UseSetting("ConnectionStrings:AuditDb", _postgres.GetConnectionString())
+            .UseSetting("ConnectionStrings:AuditDb", Database.ServiceConnectionString)
             .UseBroker(RabbitMqPort);
         Identity.Configure(builder);
     }
@@ -28,17 +26,11 @@ public class AuditApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public HttpClient CreateClientAs(string email, string role = "User") =>
         Identity.SignIn(CreateClient(), email, role);
 
-    public virtual async Task InitializeAsync()
-    {
-        await _postgres.StartAsync();
-
-        using var scope = Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<AuditDbContext>().Database.MigrateAsync();
-    }
+    public virtual Task InitializeAsync() => Database.StartAsync<AuditDbContext>();
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await DisposeAsync();
-        await _postgres.DisposeAsync();
+        await Database.DisposeAsync();
     }
 }

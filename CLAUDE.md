@@ -16,7 +16,7 @@ Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek gel
 ## Güvenlik
 
 - Repo public. Şifre, anahtar veya token hiçbir dosyaya ya da commit'e girmez.
-- `.env` dosyasını okuma. `dotnet user-secrets list` çalıştırma, gizli değerleri ekrana yazar.
+- `.env` dosyasını okuma. `scripts/setup-databases.ps1` onu okuduğu için bu betiği kullanıcı çalıştırır. `dotnet user-secrets list` çalıştırma, gizli değerleri ekrana yazar.
 - `docker compose down -v` çalıştırma, geliştirme veritabanını siler.
 
 ## Teknoloji
@@ -33,6 +33,7 @@ Repo kökünden çalıştır. Docker Desktop açık olmalı.
 
 ```powershell
 docker compose up -d --wait
+powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1   # ilk kurulumda ve her yeni migration sonrasında, servisler kapalıyken
 dotnet build
 dotnet test
 dotnet run --project src/Services/IdentityService --launch-profile http   # http://localhost:5243
@@ -45,12 +46,6 @@ dotnet run --project src/Services/AuditService --launch-profile http   # http://
 dotnet run --project src/Services/ApiGateway --launch-profile http   # http://localhost:5250
 dotnet ef migrations add <Ad> --project src/Services/IdentityService --output-dir Infrastructure/Persistence/Migrations
 dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir Infrastructure/Persistence/Migrations
-dotnet ef database update --project src/Services/IdentityService
-dotnet ef database update --project src/Services/CatalogService
-dotnet ef database update --project src/Services/ChangeRequestService
-dotnet ef database update --project src/Services/ApprovalService
-dotnet ef database update --project src/Services/NotificationService
-dotnet ef database update --project src/Services/AuditService
 ```
 
 ## Mimari kararlar
@@ -74,6 +69,7 @@ dotnet ef database update --project src/Services/AuditService
 - Denetim: Audit servisi bütün olayları (`#`) dinleyip `AuditEntries` tablosunda saklar; yeni bir olay türü için değişiklik gerekmez. `GET /api/audit-entries?type=&actorId=&from=&to=` yalnızca Admin. Değiştiren veya silen endpoint yoktur.
 - Gateway (`src/Services/ApiGateway`, YARP): yollar `appsettings.json` içindeki `ReverseProxy:Routes`, servis adresleri `ReverseProxy:Clusters` altında. Yeni bir endpoint yolu eklenince buraya da eklenmelidir, yoksa dışarıdan 404 döner. `/.well-known` bilerek yönlendirilmez, servisler onu doğrudan Identity'den alır. Veritabanı ve gizli ayarı yoktur.
 - İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
+- Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
 - Testlerdeki sahte Identity, token üretimi ve durdurulup açılabilen RabbitMQ (`TestBroker`) ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
@@ -90,9 +86,9 @@ dotnet ef database update --project src/Services/AuditService
 
 ## Bilinen eksikler
 
-- Kayıttaki 409 cevabı e-postanın kayıtlı olduğunu belli eder. Güvenlik sıkılaştırma aşamasında ele alınacak.
-- Servisler aynı PostgreSQL kullanıcısını kullanıyor. Güvenlik sıkılaştırma aşamasında servis başına ayrı kullanıcıya geçilecek.
-- Denetim kayıtları veritabanına doğrudan erişen birine karşı korunmuyor. Audit için yalnızca ekleme ve okuma yetkili kullanıcı, servis başına kullanıcıyla birlikte ele alınacak.
+- Kayıttaki 409 cevabı e-postanın kayıtlı olduğunu belli eder. Cevabı gizlemek yetmez, saldırgan kayıttan sonra giriş deneyerek aynı bilgiyi öğrenir. Gerçek çözüm e-posta doğrulamasıdır.
+- E-posta sahipliği doğrulanmıyor: `Identity:AdminEmail` adresiyle önce başkası kaydolursa Admin o olur.
+- Servisler aynı RabbitMQ kullanıcısını kullanıyor: ele geçirilen bir servis başka bir servisin adına olay gönderebilir.
 - İstek sınırı sayaçları gateway'in belleğindedir: birden fazla gateway çalışırsa her biri ayrı sayar. Gateway'in önüne başka bir proxy konursa bütün istekler aynı IP'den görünür, o zaman forwarded headers ayarı gerekir.
 - Yerelde servislere gateway'i atlayarak doğrudan da ulaşılabilir. Yayına alırken dışarıya yalnızca gateway açılmalıdır.
 
@@ -112,10 +108,12 @@ Bildirim ilk sürümü tamam: Adım 28 (RabbitMQ, Onay servisinin olayları), Ad
 
 Denetim Kaydı ilk sürümü tamam: Adım 32 (bütün servislerin olayları), Adım 33 (Denetim servisi).
 
-API Gateway ilk sürümü tamam: Adım 34 (yönlendirme, token kontrolü), Adım 35 (istek sınırı). Toplam 241 test geçiyor.
+API Gateway ilk sürümü tamam: Adım 34 (yönlendirme, token kontrolü), Adım 35 (istek sınırı).
 
 Planlanan sekiz servisin ilk sürümü hazır.
 
-**Sıradaki: güvenlik sıkılaştırma.** Kapsamı henüz konuşulmadı; başlangıç listesi "Bilinen eksikler" bölümünde.
+Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kullanıcısı, değiştirilemeyen denetim kayıtları) tamam. Toplam 252 test geçiyor.
+
+**Sıradaki:** E-posta doğrulamasının yapılıp yapılmayacağı kullanıcıya soruldu. Kalan açıklar "Bilinen eksikler" bölümünde.
 
 Bir adım tamamlandığında bu bölümü güncelle.
