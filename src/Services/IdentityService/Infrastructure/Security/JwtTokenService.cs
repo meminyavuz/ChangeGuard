@@ -12,6 +12,20 @@ public class JwtTokenService(RsaSecurityKey signingKey)
     public const string RoleClaimType = "role";
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
+    public object GetPublicKey()
+    {
+        var parameters = signingKey.Rsa.ExportParameters(includePrivateParameters: false);
+        return new
+        {
+            kty = "RSA",
+            use = "sig",
+            alg = SecurityAlgorithms.RsaSha256,
+            kid = signingKey.KeyId,
+            n = Base64UrlEncoder.Encode(parameters.Modulus),
+            e = Base64UrlEncoder.Encode(parameters.Exponent)
+        };
+    }
+
     public string CreateToken(ApplicationUser user, IEnumerable<string> roles) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

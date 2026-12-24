@@ -16,6 +16,8 @@ var privateKey = builder.Configuration["Jwt:PrivateKey"]
 
 var rsa = RSA.Create();
 rsa.ImportPkcs8PrivateKey(Convert.FromBase64String(privateKey), out _);
+var signingKey = new RsaSecurityKey(rsa);
+signingKey.KeyId = Base64UrlEncoder.Encode(signingKey.ComputeJwkThumbprint());
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -30,7 +32,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<IdentityDbContext>();
 
-builder.Services.AddSingleton(new JwtTokenService(new RsaSecurityKey(rsa)));
+builder.Services.AddSingleton(new JwtTokenService(signingKey));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -40,7 +42,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = JwtTokenService.Issuer,
             ValidAudience = JwtTokenService.Audience,
             RoleClaimType = JwtTokenService.RoleClaimType,
-            IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)),
+            IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = signingKey.KeyId },
             ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
             ClockSkew = TimeSpan.FromSeconds(30)
         };

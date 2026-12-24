@@ -46,6 +46,8 @@ dotnet ef database update --project src/Services/CatalogService
 - Servis başına tek proje; katmanlar klasörlerle ayrılır (Controllers, Infrastructure/...). Klasör ancak içine kod girecekse açılır.
 - Kullanıcı kimlikleri `Guid`. E-posta aynı zamanda kullanıcı adı ve veritabanında benzersiz.
 - JWT RS256 ile imzalanır: yalnızca Identity token üretir, diğer servisler açık anahtarla doğrular. Ömür 15 dakika, refresh token yok.
+- Identity açık anahtarını `/.well-known/openid-configuration` ve `/.well-known/jwks.json` ile yayınlar. Diğer servisler `Jwt:MetadataAddress` ayarındaki adresten alıp önbellekte tutar.
+- Catalog'da her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner.
 - Roller `Admin` ve `User`, migration ile eklenir. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
@@ -62,8 +64,8 @@ dotnet ef database update --project src/Services/CatalogService
 
 Adım 1-11 tamam, son özellik commit'i `6b4fdfa`: health check, PostgreSQL, Identity tabloları, register, login, `/api/auth/me`, GitHub Actions ile CI, rol tabanlı yetkilendirme (RBAC). 20 entegrasyon testi geçiyor.
 
-Adım 12 (boş Catalog servisi, kendi veritabanı, `/health`) tamam. Toplam 22 test geçiyor.
+Adım 12 (boş Catalog servisi, kendi veritabanı, `/health`) ve Adım 13 (Catalog'da token doğrulama) tamam. Toplam 29 test geçiyor.
 
-**Sıradaki: Adım 13, Catalog'da token doğrulama.** Tasarımı henüz onaylanmadı. Servis listesi ve sırası onaylandı: `docs/plan.md`.
+**Sıradaki: Adım 14, Catalog'da varlık ekleme ve listeleme.** Tasarımı henüz onaylanmadı. Servis listesi ve sırası onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
