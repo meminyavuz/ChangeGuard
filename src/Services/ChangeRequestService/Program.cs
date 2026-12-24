@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,9 @@ var connectionString = builder.Configuration.GetConnectionString("ChangeRequestD
 var metadataAddress = builder.Configuration["Jwt:MetadataAddress"]
     ?? throw new InvalidOperationException("Setting 'Jwt:MetadataAddress' is missing.");
 
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 builder.Services.AddDbContext<ChangeRequestDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -37,6 +41,7 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();

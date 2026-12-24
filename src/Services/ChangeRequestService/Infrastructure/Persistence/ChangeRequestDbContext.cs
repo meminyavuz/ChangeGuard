@@ -1,7 +1,22 @@
+using ChangeGuard.ChangeRequestService.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
 
 public class ChangeRequestDbContext(DbContextOptions<ChangeRequestDbContext> options) : DbContext(options)
 {
+    public DbSet<ChangeRequest> ChangeRequests => Set<ChangeRequest>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        builder.Entity<ChangeRequest>(request =>
+        {
+            request.Property(r => r.Id).ValueGeneratedNever();
+            request.Property(r => r.Title).HasMaxLength(ChangeRequest.TitleMaxLength);
+            request.Property(r => r.Reason).HasMaxLength(ChangeRequest.ReasonMaxLength);
+            request.Property(r => r.OwnerEmail).HasMaxLength(256);
+            request.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            request.HasIndex(r => new { r.OwnerId, r.CreatedAt });
+        });
+    }
 }

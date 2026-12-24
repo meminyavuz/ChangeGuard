@@ -1,10 +1,14 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text;
+using ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -27,21 +31,46 @@ public class ChangeRequestApiFactory : WebApplicationFactory<Program>, IAsyncLif
                 JwtBearerDefaults.AuthenticationScheme,
                 options => options.BackchannelHttpHandler = new FakeIdentity(_identityKey)));
 
+    public HttpClient CreateClientAs(string email, string role = "User")
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", CreateToken(email: email, role: role));
+        return client;
+    }
+
     public string CreateToken(
         SecurityKey? key = null,
         string issuer = "changeguard-identity",
         string audience = "changeguard",
-        int expiresInMinutes = 15) =>
+        int expiresInMinutes = 15,
+        string email = "user@example.com",
+        string role = "User") =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = audience,
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = UserId(email).ToString(),
+                ["email"] = email,
+                ["role"] = role
+            },
             NotBefore = DateTime.UtcNow.AddHours(-1),
             Expires = DateTime.UtcNow.AddMinutes(expiresInMinutes),
             SigningCredentials = new SigningCredentials(key ?? _identityKey, SecurityAlgorithms.RsaSha256)
         });
 
-    public Task InitializeAsync() => _postgres.StartAsync();
+    // The same email always gets the same user id.
+    public static Guid UserId(string email) => new(MD5.HashData(Encoding.UTF8.GetBytes(email)));
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync();
+
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ChangeRequestDbContext>().Database.MigrateAsync();
+    }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
