@@ -10,3 +10,6 @@ public record AssetUpdated(Guid AssetId, string Name, AssetType Type, string Own
 
 /// <summary>Published as "dependency.added" and "dependency.removed".</summary>
 public record DependencyEvent(Guid AssetId, string AssetName, Guid DependsOnId, string DependsOnName);
+
+/// <summary>Published as "asset.client-changed". The client is null when the asset is managed by hand again.</summary>
+public record AssetClientChanged(Guid AssetId, string Name, Guid? ClientId, Guid? PreviousClientId);

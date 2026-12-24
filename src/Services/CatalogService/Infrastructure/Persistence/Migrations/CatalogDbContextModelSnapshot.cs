@@ -27,6 +27,9 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ManagedByClientId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -62,6 +65,9 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("DependsOnId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("DeclaredByClient")
+                        .HasColumnType("boolean");
 
                     b.HasKey("AssetId", "DependsOnId");
 

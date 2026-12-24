@@ -19,7 +19,7 @@ Sıra bağımlılığa göredir: her servis öncekilerin bilgisini kullanır. İ
 
 ## Katalog, ilk sürüm
 
-- **Varlık:** ad, tür (servis, veritabanı, tablo, rapor), sorumlu ekip.
+- **Varlık:** ad, tür (servis, veritabanı, tablo, rapor; Adım 43 ile kuyruk, dış API, uygulama, dosya), sorumlu ekip.
 - **Bağımlılık:** "A, B'yi kullanıyor" bilgisi. Yalnızca doğrudan bağımlılık sorgulanır; zincirleme etki Etki Analizi servisinin işidir.
 - **Yetki:** Giriş yapan herkes görür, yalnızca `Admin` ekler ve değiştirir. Identity'nin token'ı açık anahtarla doğrulanır.
 

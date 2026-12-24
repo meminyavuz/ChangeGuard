@@ -36,8 +36,8 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
             // A repeated or simultaneous identical request changes nothing.
             added = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO "AssetDependencies" ("AssetId", "DependsOnId")
-                VALUES ({id}, {dependsOnId})
+                INSERT INTO "AssetDependencies" ("AssetId", "DependsOnId", "DeclaredByClient")
+                VALUES ({id}, {dependsOnId}, FALSE)
                 ON CONFLICT DO NOTHING
                 """);
         }
@@ -49,6 +49,13 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
         if (added > 0)
         {
             await AddEventAsync("dependency.added", id, dependsOnId);
+        }
+        else
+        {
+            // The admin vouches for it from now on, so the next sync must not remove it.
+            await db.AssetDependencies
+                .Where(d => d.AssetId == id && d.DependsOnId == dependsOnId)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.DeclaredByClient, false));
         }
 
         await transaction.CommitAsync();
@@ -101,7 +108,7 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
             .Where(a => relatedIds.Contains(a.Id))
             .OrderBy(a => a.NormalizedName)
             .ThenBy(a => a.Id)
-            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam))
+            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam, a.ManagedByClientId))
             .ToListAsync();
     }
 }

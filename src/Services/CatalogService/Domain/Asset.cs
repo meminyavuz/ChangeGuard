@@ -5,7 +5,17 @@ public enum AssetType
     Service,
     Database,
     Table,
-    Report
+    Report,
+    Queue,
+
+    /// <summary>A service of another company.</summary>
+    ExternalApi,
+
+    /// <summary>A program that people use, such as a website or a mobile app.</summary>
+    Application,
+
+    /// <summary>A file that systems exchange.</summary>
+    File
 }
 
 public class Asset
@@ -18,6 +28,9 @@ public class Asset
     public string NormalizedName { get; private set; } = string.Empty;
     public AssetType Type { get; private set; }
     public string OwnerTeam { get; private set; } = string.Empty;
+
+    /// <summary>The program that keeps this asset up to date, or null when admins do it by hand.</summary>
+    public Guid? ManagedByClientId { get; private set; }
 
     private Asset()
     {
@@ -32,8 +45,12 @@ public class Asset
     public void Update(string name, AssetType type, string ownerTeam)
     {
         Name = name.Trim();
-        NormalizedName = Name.ToUpperInvariant();
+        NormalizedName = Normalize(name);
         Type = type;
         OwnerTeam = ownerTeam.Trim();
     }
+
+    public void HandOverTo(Guid? clientId) => ManagedByClientId = clientId;
+
+    public static string Normalize(string name) => name.Trim().ToUpperInvariant();
 }

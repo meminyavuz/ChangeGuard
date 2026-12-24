@@ -60,6 +60,22 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
     }
 
     [Fact]
+    public async Task Machine_with_the_permission_reaches_the_catalog_sync()
+    {
+        var machine = factory.Identity.SignInClient(factory.CreateClient(), "catalog:sync");
+
+        var response = await machine.PutAsJsonAsync("/api/catalog-sync", new { });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("catalog", (await response.Content.ReadFromJsonAsync<ForwardedRequest>())!.Service);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await machine.GetAsync("/api/assets")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden, (await machine.GetAsync($"/api/change-requests/{Id}/approval/status")).StatusCode);
+        var other = factory.Identity.SignInClient(factory.CreateClient(), "approvals:read");
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.PutAsJsonAsync("/api/catalog-sync", new { })).StatusCode);
+    }
+
+    [Fact]
     public async Task Machine_only_reaches_the_approval_status()
     {
         const string status = $"/api/change-requests/{Id}/approval/status";

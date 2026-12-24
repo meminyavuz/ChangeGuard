@@ -10,6 +10,7 @@ public static class ClientPermissions
     public const string Scheme = "Client";
 
     public const string ReadApprovals = "approvals:read";
+    public const string SyncCatalog = "catalog:sync";
 
-    internal static readonly string[] All = [ReadApprovals];
+    internal static readonly string[] All = [ReadApprovals, SyncCatalog];
 }

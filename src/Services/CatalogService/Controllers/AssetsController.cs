@@ -14,7 +14,7 @@ public record SaveAssetRequest(
     [Required] AssetType? Type,
     [Required, StringLength(Asset.OwnerTeamMaxLength)] string OwnerTeam);
 
-public record AssetResponse(Guid Id, string Name, AssetType Type, string OwnerTeam);
+public record AssetResponse(Guid Id, string Name, AssetType Type, string OwnerTeam, Guid? ManagedByClientId);
 
 public record AssetPageResponse(IReadOnlyList<AssetResponse> Items, int Page, int PageSize, int TotalCount);
 
@@ -43,7 +43,7 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
             .ThenBy(a => a.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam))
+            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam, a.ManagedByClientId))
             .ToListAsync();
 
         return new AssetPageResponse(items, page, pageSize, totalCount);
@@ -70,7 +70,7 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
             .Where(a => db.AssetDependencies.Any(d => d.AssetId == a.Id && assetIds.Contains(d.DependsOnId)))
             .OrderBy(a => a.NormalizedName)
             .ThenBy(a => a.Id)
-            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam))
+            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam, a.ManagedByClientId))
             .ToListAsync();
 
         return new DependentSearchResponse(dependents, assetIds.Except(existingIds).ToList());
@@ -145,6 +145,34 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
         }
     }
 
+    /// <summary>From now on the program keeps the asset up to date, and no other program can change it.</summary>
+    [Authorize(Roles = AdminRole)]
+    [HttpPut("{id:guid}/client/{clientId:guid}")]
+    public Task<IActionResult> HandOver(Guid id, Guid clientId) => ChangeClient(id, clientId);
+
+    [Authorize(Roles = AdminRole)]
+    [HttpDelete("{id:guid}/client")]
+    public Task<IActionResult> TakeBack(Guid id) => ChangeClient(id, null);
+
+    private async Task<IActionResult> ChangeClient(Guid id, Guid? clientId)
+    {
+        var asset = await db.Assets.FindAsync(id);
+        if (asset is null)
+        {
+            return NotFound();
+        }
+
+        if (asset.ManagedByClientId != clientId)
+        {
+            db.AddEvent("asset.client-changed", User.ToEventActor(), new AssetClientChanged(
+                asset.Id, asset.Name, clientId, asset.ManagedByClientId));
+            asset.HandOverTo(clientId);
+            await db.SaveChangesAsync();
+        }
+
+        return NoContent();
+    }
+
     // The unique index decides, so two simultaneous requests cannot both succeed.
     private async Task<bool> TrySaveAsync()
     {
@@ -170,5 +198,5 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
         new(asset.Id, asset.Name, asset.Type, asset.OwnerTeam);
 
     private static AssetResponse ToResponse(Asset asset) =>
-        new(asset.Id, asset.Name, asset.Type, asset.OwnerTeam);
+        new(asset.Id, asset.Name, asset.Type, asset.OwnerTeam, asset.ManagedByClientId);
 }
