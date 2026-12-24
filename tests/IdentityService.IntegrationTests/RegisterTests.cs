@@ -57,6 +57,14 @@ public class RegisterTests(IdentityApiFactory factory) : IClassFixture<IdentityA
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
     }
 
+    [Fact]
+    public async Task Email_with_apostrophe_returns_created()
+    {
+        var response = await Register("o'brien@example.com", "Test123!");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("weak@example.com", "123")]
     [InlineData("not-an-email", "Test123!")]
@@ -67,3 +75,4 @@ public class RegisterTests(IdentityApiFactory factory) : IClassFixture<IdentityA
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }
+

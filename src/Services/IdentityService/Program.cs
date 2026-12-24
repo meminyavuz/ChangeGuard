@@ -11,7 +11,11 @@ var connectionString = builder.Configuration.GetConnectionString("IdentityDb")
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
-builder.Services.AddIdentityCore<ApplicationUser>(options => options.User.RequireUniqueEmail = true)
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters = string.Empty;
+    })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<IdentityDbContext>();
 builder.Services.AddHealthChecks()
@@ -31,3 +35,4 @@ app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
+
