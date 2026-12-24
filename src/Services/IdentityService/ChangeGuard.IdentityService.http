@@ -1,0 +1,6 @@
+@ChangeGuard.IdentityService_HostAddress = http://localhost:5243
+
+GET {{ChangeGuard.IdentityService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
