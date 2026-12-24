@@ -32,10 +32,16 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<AssetPageResponse>> List(
         AssetType? type,
+        [StringLength(Asset.NameMaxLength)] string? search,
         [Range(1, 1_000_000)] int page = 1,
         [Range(1, 100)] int pageSize = 20)
     {
         var query = db.Assets.AsNoTracking().Where(a => type == null || a.Type == type);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var part = Asset.Normalize(search);
+            query = query.Where(a => a.NormalizedName.Contains(part));
+        }
 
         var totalCount = await query.CountAsync();
         var items = await query

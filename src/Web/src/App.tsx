@@ -1,5 +1,7 @@
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
+import { ChangeRequestPage } from './pages/ChangeRequestPage'
 import { ChangeRequestsPage } from './pages/ChangeRequestsPage'
+import { NewChangeRequestPage } from './pages/NewChangeRequestPage'
 import { SignInPage } from './pages/SignInPage'
 import { useSession } from './session'
 
@@ -22,6 +24,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/change-requests" replace />} />
           <Route path="/change-requests" element={<ChangeRequestsPage />} />
+          <Route path="/change-requests/new" element={<NewChangeRequestPage />} />
+          <Route path="/change-requests/:id" element={<ChangeRequestPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

@@ -8,6 +8,7 @@
   --accent: light-dark(#0f766e, #2dd4bf);
   --on-accent: light-dark(#ffffff, #06201c);
   --danger: light-dark(#b42318, #ff9c8f);
+  --warning: light-dark(#8a5300, #fbbf24);
   font: 16px/1.5 system-ui, sans-serif;
 }
 
@@ -18,11 +19,11 @@ h1 { margin: 0 0 1rem; font-size: 1.5rem; line-height: 1.25; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-button, input { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-button { padding: 0.4rem 0.9rem; cursor: pointer; }
+button, input, textarea, .button { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+button, .button { padding: 0.4rem 0.9rem; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.7rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
 .top nav { flex: 1; }
@@ -33,9 +34,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 
 .sign-in { max-width: 24rem; padding-top: 12vh; }
 .sign-in p { color: var(--muted); }
-.sign-in form, .sign-in label { display: grid; gap: 0.35rem; }
-.sign-in form { gap: 1rem; margin-top: 1.5rem; }
-.sign-in input { padding: 0.55rem 0.7rem; width: 100%; }
+label { display: grid; gap: 0.35rem; }
+input, textarea { padding: 0.55rem 0.7rem; width: 100%; }
+.sign-in form { display: grid; gap: 1rem; margin-top: 1.5rem; }
 .sign-in button { padding: 0.6rem; }
 .sign-in .notice { color: var(--text); }
 .error, .sign-in .error { color: var(--danger); margin: 0; }
@@ -53,6 +54,39 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .badge.submitted { color: var(--accent); }
 .badge.cancelled { color: var(--danger); }
 .pages { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; }
+
+.muted { color: var(--muted); }
+.button { text-decoration: none; }
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+.title h1 { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.danger { border-color: var(--danger); color: var(--danger); }
+.reason { white-space: pre-line; overflow-wrap: anywhere; }
+main > .error { margin-bottom: 1rem; }
+
+.panel { display: grid; gap: 0.9rem; margin: 1rem 0; padding: 1rem 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.panel p { margin: 0; }
+.panel button { justify-self: start; }
+h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0; font-size: 1.1rem; }
+h3 { margin: 0 0 0.4rem; font-size: 0.875rem; color: var(--muted); }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; }
+.heading h1 { margin: 0; overflow-wrap: anywhere; }
+.badge.approved, .badge.risk-low { color: var(--accent); }
+.badge.pending, .badge.risk-medium { color: var(--warning); }
+.badge.rejected, .badge.risk-high, .badge.risk-unknown { color: var(--danger); }
+
+ul.assets, .decisions, .chain, .chain ul { margin: 0; padding: 0; list-style: none; }
+.assets li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; }
+.assets li + li, .decisions li + li { border-top: 1px solid var(--line); }
+.decisions li { padding: 0.5rem 0; }
+.picker, .decision { display: grid; gap: 0.6rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+
+.chain { display: grid; }
+.chain > li { padding: 0 0 1rem 1.2rem; border-left: 2px solid var(--line); position: relative; }
+.chain > li::before { content: ""; position: absolute; left: -7px; top: 0.3rem; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+.chain > li:last-child { padding-bottom: 0; }
+.chain ul { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chain ul li { display: grid; padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: 6px; background: var(--page); }
 
 @media (max-width: 40rem) {
   .top nav { order: 1; flex-basis: 100%; }

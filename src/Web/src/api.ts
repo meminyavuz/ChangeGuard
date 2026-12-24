@@ -10,6 +10,7 @@ export class ApiError extends Error {
 
 function describe(status: number): string {
   switch (status) {
+    case 400: return 'Girilen bilgiler geçerli değil.'
     case 401: return 'Oturumun süresi doldu. Yeniden giriş yap.'
     case 403: return 'Bu işlem için yetkin yok.'
     case 404: return 'Kayıt bulunamadı.'
@@ -46,6 +47,10 @@ export async function send<T>(path: string, { method, body, token, signal }: Req
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 
+export type AssetReference = { id: string; name: string; type: string }
+
+export type Asset = AssetReference & { ownerTeam: string }
+
 export type ChangeRequest = {
   id: string
   title: string
@@ -57,7 +62,33 @@ export type ChangeRequest = {
   updatedAt: string
   submittedAt: string | null
   cancelledAt: string | null
-  assets: { id: string; name: string; type: string }[]
+  assets: AssetReference[]
 }
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
+
+export type Impact = {
+  risk: 'Low' | 'Medium' | 'High' | 'Unknown'
+  affectedAssetCount: number
+  affectedTeamCount: number
+  /** Level 1 uses a changed asset directly, level 2 uses one of level 1, and so on. */
+  affectedAssets: (Asset & { level: number })[]
+  /** Changed assets that were deleted from the catalog. */
+  missingAssets: AssetReference[]
+}
+
+/** Contains the impact at the time when the approval was started. */
+export type Approval = Impact & {
+  status: 'Pending' | 'Approved' | 'Rejected'
+  requiredApprovals: number
+  approvalCount: number
+  startedByEmail: string
+  startedAt: string
+  decisions: {
+    approverId: string
+    approverEmail: string
+    outcome: 'Approved' | 'Rejected'
+    comment: string | null
+    decidedAt: string
+  }[]
+}

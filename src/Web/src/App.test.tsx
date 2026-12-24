@@ -1,20 +1,9 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { App } from './App'
-import { SessionProvider } from './session'
+import { json, open as openWith, tokenFor } from './testing'
 
 const fetchMock = vi.fn<typeof fetch>()
-
-const encode = (value: object) =>
-  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
-    .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
-
-const tokenFor = (email: string, secondsLeft = 900) =>
-  `x.${encode({ sub: '1', email, role: 'User', exp: Math.floor(Date.now() / 1000) + secondsLeft })}.x`
-
-const json = (body: unknown, status = 200) => Response.json(body, { status })
 
 const request = (title: string, status = 'Submitted') => ({
   id: title, title, reason: 'Unused', ownerId: '1', ownerEmail: 'ayse@example.com', status,
@@ -25,14 +14,7 @@ const request = (title: string, status = 'Submitted') => ({
 const pageOf = (items: object[], page = 1, totalCount = items.length) =>
   json({ items, page, pageSize: 20, totalCount })
 
-function open(url = '/', signedInAs?: string) {
-  if (signedInAs) sessionStorage.setItem('token', tokenFor(signedInAs))
-  return render(
-    <MemoryRouter initialEntries={[url]}>
-      <SessionProvider><App /></SessionProvider>
-    </MemoryRouter>,
-  )
-}
+const open = (url = '/', signedInAs?: string) => openWith(url, signedInAs && tokenFor(signedInAs))
 
 async function signIn() {
   await userEvent.type(screen.getByLabelText('E-posta'), 'ayşe@example.com')
@@ -103,7 +85,7 @@ test('session ends when the server refuses the token', async () => {
   expect(sessionStorage.length).toBe(0)
 })
 
-test.each([tokenFor('ayse@example.com', -1), 'broken', 'x.%%%.x'])('unusable stored token is dropped', (token) => {
+test.each([tokenFor('ayse@example.com', { secondsLeft: -1 }), 'broken', 'x.%%%.x'])('unusable stored token is dropped', (token) => {
   sessionStorage.setItem('token', token)
   open()
 

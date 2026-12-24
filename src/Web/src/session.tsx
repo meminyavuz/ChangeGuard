@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiError, send, type RequestOptions } from './api'
 
-type User = { token: string; email: string; expiresAt: number }
+export type User = { token: string; id: string; email: string; roles: string[]; expiresAt: number }
 
 type Session = {
   user: User | null
@@ -25,7 +25,10 @@ function readToken(token: string | null): User | null {
     const bytes = Uint8Array.from(atob(payload), (character) => character.charCodeAt(0))
     const claims = JSON.parse(new TextDecoder().decode(bytes))
     const expiresAt = claims.exp * 1000
-    return expiresAt > Date.now() ? { token: token!, email: String(claims.email), expiresAt } : null
+    if (!(expiresAt > Date.now())) return null
+    // With a single role the claim is text, with several it is a list.
+    const roles = [claims.role ?? []].flat()
+    return { token: token!, id: claims.sub, email: String(claims.email), roles, expiresAt }
   } catch {
     return null
   }

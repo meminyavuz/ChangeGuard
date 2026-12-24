@@ -37,6 +37,7 @@ docker compose up -d --wait                                 # veritabanı, Rabbi
 docker compose --profile apps up -d --build --wait         # hepsi ve bütün servisler, http://localhost:5250
 docker compose --profile apps stop                         # hepsini durdurur, veriler kalır
 powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1   # ilk kurulumda, her yeni migration ve messaging değişikliği sonrasında, servisler kapalıyken
+powershell -ExecutionPolicy Bypass -File scripts/add-sample-data.ps1   # isteğe bağlı örnek katalog; Admin ve ikinci kullanıcının şifresini sorar, kullanıcı çalıştırır
 dotnet build
 dotnet test
 dotnet run --project src/Services/IdentityService --launch-profile http   # http://localhost:5243
@@ -79,13 +80,14 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`, şifre sıfırlama ve makine token'ı dahil), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
 - Web arayüzü: `src/Web` (React, TypeScript, Vite), metinleri Türkçe. Dockerfile derleyip gateway'in `wwwroot` klasörüne koyar, adres http://localhost:5250. `dotnet run` ile açılan gateway arayüzü sunmaz; geliştirirken `npm run dev` kullanılır (http://localhost:5173, `/api` isteklerini 5250'ye iletir). Gateway'de başka hiçbir şeyin cevaplamadığı adres arayüzü açar, `/api` ve `/.well-known` hariç. Content Security Policy yalnızca kendi dosyalarımızı çalıştırır; satır içi script ve stil kullanılmaz.
 - Arayüzde oturum: token `sessionStorage` içinde, yalnızca o sekmede durur. Süresi dolunca veya 401 gelince giriş ekranı açılır, adres değişmez. Token içindeki bilgi yalnızca göstermek içindir, yetkiye servisler karar verir. İstekler `useSession().request` ile atılır.
+- Arayüz veriyi `useLoad` ile okur, `useAction` ile değiştirir; değişiklikten sonra, başarısız olsa da, sayfa yeniden yüklenir. Hangi düğmenin görüneceği yalnızca kolaylık içindir, kuralları servisler denetler. Onay başladıysa o andaki etki gösterilir. İptal edilen talebin onayı "Onaylandı" diye gösterilmez. Etki hesaplanamazsa hata gösterilir, "etkilenen yok" denmez.
 - npm paketleri sabit sürümle eklenir ve kurulurken kendi programlarını çalıştıramaz (`.npmrc`).
 - Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
 - Kapsayıcılar: bütün servisler tek `Dockerfile` ile paketlenir (`SERVICE` argümanı), `apps` profiliyle açılır ve dışarıya yalnızca gateway açıktır. Yalnızca yerel kullanım içindir: servisler birbirine şifresiz bağlandığı için `Development` ortamında çalışır. Bağlantı bilgilerini `scripts/setup-databases.ps1`, Git'e girmeyen `.secrets/` klasörüne yazar; Identity'nin anahtarı user-secrets'tan salt okunur bağlanır. Başlatma komutunda kabuk (`sh`) kullanılmaz, çünkü adında `-` olan ayarları düşürür. Yeni servis eklenince `docker-compose.yml` dosyasına da eklenir.
 - İzleme ortak: `src/Shared/ChangeGuard.Monitoring`, her servis `builder.AddMonitoring()` ile kullanır (OpenTelemetry). İzler ve loglar `Monitoring:Endpoint` adresine (OTLP/gRPC) gider; ayar yoksa gönderilmez, geliştirme dışında `https` olmalıdır. Yerelde ekran Aspire Dashboard: http://localhost:18888, şifresizdir ve kapanınca verileri silinir. Ekran kapalıyken servisler çalışmaya devam eder. Metrik toplanmaz.
 - İz kuyrukta kopmasın diye isteğin iz kimliği `OutboxMessages.TraceParent` kolonunda saklanır; `OutboxPublisher` izi oradan sürdürür, dinleyen servise RabbitMQ istemcisi taşır. `/health` istekleri ve arka plandaki saniyelik sorgular izlenmez; SQL ve HTTP istemci logları ekrana gönderilmez, çünkü izlerde zaten vardır.
 - Testlerdeki sahte Identity, token üretimi, durdurulup açılabilen RabbitMQ (`TestBroker`) ve iz toplayıcı (`TestTraces`) ortak: `tests/ChangeGuard.Testing`.
-- Varlıklar `/api/assets` altında: türler `Service`, `Database`, `Table`, `Report`, `Queue`, `ExternalApi`, `Application`, `File`. Giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
+- Varlıklar `/api/assets` altında: türler `Service`, `Database`, `Table`, `Report`, `Queue`, `ExternalApi`, `Application`, `File`. Giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. `GET /api/assets?search=` adın bir bölümünü arar. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
 - Toplu sorgu: `POST /api/assets/dependents/search` (1-500 kimlik), verilen varlıklardan en az birini doğrudan kullananları döner. Catalog'da olmayanlar `missingAssetIds` içinde bildirilir.
 - Değişiklik talepleri `/api/change-requests` altında. Sahibin kimliği ve e-postası token'dan alınıp saklanır. Gönderilmemiş talebi yalnızca sahibi görür (Admin dahil başkasına 404); gönderileni herkes görür ama yalnızca sahibi değiştirir (403).
@@ -149,8 +151,8 @@ Otomatik katalog tamam: Adım 41 (makine hesapları), Adım 42 (makine izinleri,
 
 Servis başına RabbitMQ kullanıcısı tamam: Adım 45 (ayrı kullanıcılar, kuyrukları kurulum betiğinin oluşturması)..
 
-Web arayüzü başladı: Adım 46 (iskelet, giriş, talep listesi, Docker ve CI) tamam. .NET tarafında 428, arayüzde 15 test geçiyor.
+Web arayüzü başladı: Adım 46 (iskelet, giriş, talep listesi, Docker ve CI) ve Adım 47 (talep oluşturma, etki zinciri, onaylama ve reddetme) tamam. .NET tarafında 429, arayüzde 29 test geçiyor.
 
-**Sıradaki: Adım 47, arayüzde talep oluşturma, etki zinciri ve risk, onaylama ve reddetme.** Sonra 48 katalog, bildirimler ve ekip takibi.
+**Sıradaki: Adım 48, arayüzde katalog, bildirimler ve ekip takibi.**
 
 Bir adım tamamlandığında bu bölümü güncelle.
