@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ChangeGuard.ApprovalService.Infrastructure.Persistence;
 using ChangeGuard.ApprovalService.Infrastructure.Services;
 using ChangeGuard.Authentication;
+using ChangeGuard.Messaging;
 using ChangeGuard.ServiceClients;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,7 @@ builder.AddServiceClient<ChangeRequestClient>("ChangeRequests:BaseUrl");
 // An impact analysis may take up to 15 seconds.
 builder.AddServiceClient<ImpactClient>("Impact:BaseUrl", TimeSpan.FromSeconds(20));
 builder.AddIdentityTokenAuthentication();
+builder.AddOutboxPublisher<ApprovalDbContext>();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApprovalDbContext>();
 

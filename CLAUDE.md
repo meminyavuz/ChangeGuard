@@ -23,6 +23,7 @@ Sahibi, backend geliştiriciden sistem mimarına ilerlemek için öğrenerek gel
 
 - .NET 10 LTS. SDK `global.json` ile sabit. `net10.0` ile uyumlu 10.x paketleri kullan ve `--version` belirt; sürümsüz `dotnet add package` 11.x seçip hata verir.
 - PostgreSQL 18, Docker Compose ile. Tek sunucu, servis başına ayrı veritabanı.
+- RabbitMQ 4, Docker Compose ile. Şifresi `.env` içinde `RABBITMQ_PASSWORD`.
 - EF Core + Npgsql, ASP.NET Core Identity, xUnit + Testcontainers.
 - `dotnet-ef` yerel araç olarak `dotnet-tools.json` içinde.
 
@@ -60,6 +61,8 @@ dotnet ef database update --project src/Services/ApprovalService
 - `GET /api/change-requests/{id}/impact`: talepteki varlıklardan başlayıp Catalog'a kat kat sorar, sonucu saklamaz. Risk: etkilenen yoksa `Low`; en fazla 5 varlık ve tek ekip `Medium`; fazlası `High`; seçilen varlık Catalog'dan silinmişse ve sonuç zaten `High` değilse `Unknown`. Analiz en fazla 15 saniye (`Analysis:TimeoutSeconds`); eksik sonuç yerine 503 döner.
 - `POST /api/change-requests/{id}/approval` onayı başlatır (talebin sahibi veya Approver); o anki etki `jsonb` kolonunda saklanır. Talep başına tek onay kaydı vardır. Impact çağrısının sınırı 20 saniyedir, çünkü analiz 15 saniye sürebilir.
 - Karar: `POST /api/change-requests/{id}/approval/approve` ve `/reject` (gerekçe zorunlu), yalnızca Approver ve talebin sahibi olmayan (403). Low ve Medium 1, High ve Unknown 2 onay ister; tek ret reddeder. Kurallar `Approval` sınıfındadır, ihlali 409. Her kararda talebin hâlâ gönderilmiş olduğu ChangeRequest'e sorulur. Eşzamanlı kararlardan biri 409 alır, tekrar denenir.
+- Olaylar ortak: `src/Shared/ChangeGuard.Messaging`. `db.AddEvent(...)` olayı asıl değişiklikle birlikte `OutboxMessages` tablosuna yazar, arka plandaki `OutboxPublisher` RabbitMQ'daki `changeguard.events` exchange'ine gönderip satırı siler. Olay iki kez gelebilir; dinleyen servis `MessageId` ile tekrarı ayıklamalıdır. RabbitMQ kapalıyken servis çalışmaya devam eder.
+- Onay servisinin olayları: `approval.started` ve `approval.completed` (etkilenen ekiplerle birlikte).
 - Testlerdeki sahte Identity ve token üretimi ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
@@ -71,7 +74,7 @@ dotnet ef database update --project src/Services/ApprovalService
 - Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
 - İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki kayıtlı kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
-- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`, Approval için `ConnectionStrings:ApprovalDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
+- Gizli ayarlar user-secrets içinde: Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`, Approval için `ConnectionStrings:ApprovalDb` ve `RabbitMq:Password`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
 - `Microsoft.Bcl.Cryptography` 10.0.16 bilerek doğrudan eklendi: JwtBearer'ın dolaylı getirdiği 10.0.2'de GHSA-jhxf-6qff-p2jg açığı var. Üst paket düzeltilmiş sürümü isteyene kadar kaldırma.
 
 ## Bilinen eksikler
@@ -89,8 +92,10 @@ ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, to
 
 Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu), Adım 22 (servis iskeleti), Adım 23 (zincir ve risk hesabı).
 
-Onay ilk sürümü tamam: Adım 24 (Identity'ye `Approver` rolü), Adım 25 (servis iskeleti, veritabanı), Adım 26 (onay başlatma), Adım 27 (onaylama ve reddetme). Toplam 161 test geçiyor.
+Onay ilk sürümü tamam: Adım 24 (Identity'ye `Approver` rolü), Adım 25 (servis iskeleti, veritabanı), Adım 26 (onay başlatma), Adım 27 (onaylama ve reddetme).
 
-**Sıradaki: 6. servis, Bildirim.** Kapsamı henüz konuşulmadı. Mesaj kuyruğu (servisler arası olaylar) ve bildirimin hangi yolla gönderileceği kullanıcıya sorulacak. Servis listesi ve sırası onaylandı: `docs/plan.md`.
+Bildirim başladı: Adım 28 (RabbitMQ, Onay servisinin olayları) tamam. Toplam 162 test geçiyor.
+
+**Sıradaki: Adım 29, Bildirim servisinin iskeleti ve veritabanı.** Kapsam ve adımlar: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.

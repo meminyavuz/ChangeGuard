@@ -16,6 +16,9 @@ public class ApprovalApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public TestIdentity Identity { get; } = new();
     public FakeServices Others { get; } = new();
 
+    // Nothing listens on this port: the service must work without a broker.
+    protected virtual int RabbitMqPort => 1;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder
@@ -23,6 +26,10 @@ public class ApprovalApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             .UseSetting("ConnectionStrings:ApprovalDb", _postgres.GetConnectionString())
             .UseSetting("ChangeRequests:BaseUrl", "https://change-requests.test")
             .UseSetting("Impact:BaseUrl", "https://impact.test")
+            .UseSetting("RabbitMq:Host", "127.0.0.1")
+            .UseSetting("RabbitMq:Port", RabbitMqPort.ToString())
+            .UseSetting("RabbitMq:UserName", "test")
+            .UseSetting("RabbitMq:Password", "test")
             .ConfigureTestServices(services =>
             {
                 services.AddHttpClient("ChangeRequestClient").ConfigurePrimaryHttpMessageHandler(() => Others);
@@ -34,7 +41,7 @@ public class ApprovalApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public HttpClient CreateClientAs(string email, string role = "User") =>
         Identity.SignIn(CreateClient(), email, role);
 
-    public async Task InitializeAsync()
+    public virtual async Task InitializeAsync()
     {
         await _postgres.StartAsync();
 
@@ -44,7 +51,7 @@ public class ApprovalApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await base.DisposeAsync();
+        await DisposeAsync();
         await _postgres.DisposeAsync();
     }
 }

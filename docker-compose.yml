@@ -17,5 +17,23 @@ services:
       timeout: 5s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4
+    # RabbitMQ stores its data under the host name, so it must not change.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: changeguard
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+    ports:
+      - "127.0.0.1:5672:5672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
 volumes:
   postgres-data:
+  rabbitmq-data:

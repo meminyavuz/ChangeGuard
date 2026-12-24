@@ -3,6 +3,7 @@ using System.Security.Claims;
 using ChangeGuard.ApprovalService.Domain;
 using ChangeGuard.ApprovalService.Infrastructure.Persistence;
 using ChangeGuard.ApprovalService.Infrastructure.Services;
+using ChangeGuard.Messaging;
 using ChangeGuard.ServiceClients;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -130,6 +131,8 @@ public class ApprovalsController(
                 changeRequestId, changeRequest.Title, changeRequest.OwnerId, changeRequest.OwnerEmail,
                 risk, impact, UserId, UserEmail);
             db.Approvals.Add(approval);
+            db.AddEvent("approval.started", new ApprovalStarted(
+                changeRequestId, approval.Title, approval.RequesterId, approval.Risk, approval.AffectedTeams));
             await db.SaveChangesAsync(cancellationToken);
 
             return CreatedAtAction(nameof(Get), new { changeRequestId }, ToResponse(approval));
@@ -185,6 +188,12 @@ public class ApprovalsController(
             if (changeRequest is not { IsSubmitted: true })
             {
                 return ConflictProblem("The change request is no longer submitted.");
+            }
+
+            if (approval.Status != ApprovalStatus.Pending)
+            {
+                db.AddEvent("approval.completed", new ApprovalCompleted(
+                    changeRequestId, approval.Title, approval.RequesterId, approval.Status, approval.AffectedTeams));
             }
 
             await db.SaveChangesAsync(cancellationToken);

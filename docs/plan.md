@@ -65,7 +65,7 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 - **Gereken onay:** Low ve Medium için 1, High ve Unknown için 2 farklı kişi. Tek ret talebi reddeder, gerekçe zorunludur.
 - **Yetki:** Yalnızca `Approver` karar verir, bir kişi bir kez. Kimse kendi talebine karar veremez. Admin otomatik `Approver` olmaz.
 - **Geçerlilik:** Karar anında talebin hâlâ Gönderildi aşamasında olduğu kontrol edilir. Kesinleşen sonuç değişmez.
-- **Kararın yeri:** Yalnızca Onay servisi. Talep Gönderildi olarak kalır. Mesaj kuyruğu Bildirim servisinde konuşulacak.
+- **Kararın yeri:** Yalnızca Onay servisi. Talep Gönderildi olarak kalır. Onay başlayınca ve sonuçlanınca kuyruğa olay bırakılır.
 
 Adımlar (her birinin tasarımı ayrıca onaylanır):
 
@@ -73,3 +73,16 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 - 25: Onay servisinin iskeleti ve veritabanı
 - 26: Onay başlatma, risk ve etkilenenleri kaydetme
 - 27: Onaylama ve reddetme
+
+## Bildirim, ilk sürüm
+
+- **Olaylar:** Servisler olayları RabbitMQ'ya bırakır, isteyen servis dinler. Olay önce asıl değişiklikle aynı veritabanı işleminde kaydedilir (outbox), sonra kuyruğa gönderilir; kuyruk kapalıyken de kaybolmaz.
+- **Kanal:** Uygulama içi liste. Kullanıcı kendi bildirimlerini okur ve okundu diye işaretler. E-posta sonra eklenebilir.
+- **Alıcılar:** Kullanıcı takip edeceği ekipleri kendisi seçer. Onay başlayınca ve sonuçlanınca etkilenen ekipleri takip edenler, sonuçlanınca ayrıca talebin sahibi haber alır.
+
+Adımlar:
+
+- 28: RabbitMQ ve Onay servisinin olayları
+- 29: Bildirim servisinin iskeleti ve veritabanı
+- 30: Ekip takip etme
+- 31: Olayları dinleme, bildirim listesi ve okundu işareti

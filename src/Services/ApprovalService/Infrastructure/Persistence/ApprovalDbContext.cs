@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ChangeGuard.ApprovalService.Domain;
+using ChangeGuard.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChangeGuard.ApprovalService.Infrastructure.Persistence;
@@ -25,11 +26,14 @@ public class ApprovalDbContext(DbContextOptions<ApprovalDbContext> options) : Db
                     json => JsonSerializer.Deserialize<ImpactSnapshot>(json, JsonSerializerOptions.Web)!);
             approval.HasIndex(a => a.ChangeRequestId).IsUnique();
             approval.HasIndex(a => new { a.Status, a.StartedAt });
+            approval.Ignore(a => a.AffectedTeams);
             approval.HasMany(a => a.Decisions).WithOne().HasForeignKey(d => d.ApprovalId);
             // Every decision updates the approval row, which changes the hidden xmin column,
             // so two simultaneous decisions cannot both be based on the same count.
             approval.Property<uint>("Version").IsRowVersion();
         });
+
+        builder.AddOutbox();
 
         builder.Entity<ApprovalDecision>(decision =>
         {

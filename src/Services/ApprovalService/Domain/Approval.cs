@@ -68,6 +68,9 @@ public class Approval
         StartedAt = DateTimeOffset.UtcNow;
     }
 
+    public IReadOnlyList<string> AffectedTeams =>
+        [.. Impact.AffectedAssets.Select(a => a.OwnerTeam).Distinct(StringComparer.OrdinalIgnoreCase)];
+
     public void Approve(Guid approverId, string approverEmail, string? comment)
     {
         AddDecision(approverId, approverEmail, DecisionOutcome.Approved, comment);
