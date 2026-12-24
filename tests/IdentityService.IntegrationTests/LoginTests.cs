@@ -1,6 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using ChangeGuard.IdentityService.Infrastructure.Identity;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ChangeGuard.IdentityService.IntegrationTests;
 
@@ -12,11 +17,7 @@ public class LoginTests(IdentityApiFactory factory) : IClassFixture<IdentityApiF
     private record LoginResponse(string AccessToken, int ExpiresIn);
     private record MeResponse(Guid Id, string Email);
 
-    private async Task Register(string email)
-    {
-        var response = await _client.PostAsJsonAsync("/api/auth/register", new { email, password = Password });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-    }
+    private Task Register(string email) => factory.CreateAccountAsync(email, Password);
 
     private Task<HttpResponseMessage> Login(string email, string password) =>
         _client.PostAsJsonAsync("/api/auth/login", new { email, password });
@@ -101,5 +102,40 @@ public class LoginTests(IdentityApiFactory factory) : IClassFixture<IdentityApiF
         var response = await GetMe($"{first[0]}.{first[1]}.{second[2]}");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Every_failed_login_takes_the_same_work()
+    {
+        await Register("work@example.com");
+        await Register("work-locked@example.com");
+        for (var i = 0; i < 5; i++)
+        {
+            await Login("work-locked@example.com", "Wrong123!");
+        }
+
+        var hasher = new CountingHasher();
+        using var counted = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IPasswordHasher<ApplicationUser>>(hasher)));
+        var client = counted.CreateClient();
+        foreach (var email in new[] { "work@example.com", "work-locked@example.com", "work-unknown@example.com" })
+        {
+            hasher.Verified = 0;
+            await client.PostAsJsonAsync("/api/auth/login", new { email, password = "Wrong123!" });
+            // Hashing is slow, so skipping it would show that there is no such account.
+            Assert.Equal((email, 1), (email, hasher.Verified));
+        }
+    }
+
+    private class CountingHasher : PasswordHasher<ApplicationUser>
+    {
+        public int Verified { get; set; }
+
+        public override PasswordVerificationResult VerifyHashedPassword(
+            ApplicationUser user, string hashedPassword, string providedPassword)
+        {
+            Verified++;
+            return base.VerifyHashedPassword(user, hashedPassword, providedPassword);
+        }
     }
 }

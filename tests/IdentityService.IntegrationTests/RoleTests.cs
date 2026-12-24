@@ -18,15 +18,9 @@ public class RoleTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFa
     private const string Password = "Test123!";
     private readonly HttpClient _client = factory.CreateClient();
 
-    private record RegisterResponse(Guid Id);
     private record LoginResponse(string AccessToken);
 
-    private async Task<Guid> Register(string email)
-    {
-        var response = await _client.PostAsJsonAsync("/api/auth/register", new { email, password = Password });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<RegisterResponse>())!.Id;
-    }
+    private Task<Guid> Register(string email) => factory.CreateAccountAsync(email, Password);
 
     private static async Task<string> GetToken(HttpClient client, string email)
     {
@@ -170,6 +164,19 @@ public class RoleTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFa
         var token = await GetToken(restarted.CreateClient(), "bootstrap@example.com");
 
         Assert.Equal(["Admin", "User"], RolesIn(token));
+    }
+
+    [Fact]
+    public async Task Account_with_an_unproven_email_does_not_become_admin()
+    {
+        await Register("unproven@example.com");
+        await factory.Database.ExecuteAsAdminAsync(
+            """UPDATE "AspNetUsers" SET "EmailConfirmed" = false WHERE "Email" = 'unproven@example.com' """);
+
+        using var restarted = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Identity:AdminEmail", "unproven@example.com"));
+
+        Assert.Equal(["User"], RolesIn(await GetToken(restarted.CreateClient(), "unproven@example.com")));
     }
 
     [Fact]

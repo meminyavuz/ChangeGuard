@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using ChangeGuard.IdentityService.Infrastructure.Email;
 using ChangeGuard.IdentityService.Infrastructure.Identity;
 using ChangeGuard.IdentityService.Infrastructure.Persistence;
 using ChangeGuard.IdentityService.Infrastructure.Security;
@@ -33,6 +34,14 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<IdentityDbContext>();
 
+var smtp = builder.Configuration.GetSection("Smtp");
+builder.Services.AddSingleton<IEmailSender>(new SmtpEmailSender(new SmtpSettings(
+    smtp["Host"] ?? throw new InvalidOperationException("Setting 'Smtp:Host' is missing."),
+    smtp.GetValue("Port", 587),
+    smtp["From"] ?? throw new InvalidOperationException("Setting 'Smtp:From' is missing."),
+    smtp["UserName"],
+    smtp["Password"],
+    RequireTls: !builder.Environment.IsDevelopment())));
 builder.Services.AddSingleton(new JwtTokenService(signingKey));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

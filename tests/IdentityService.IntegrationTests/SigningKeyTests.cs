@@ -16,7 +16,7 @@ public class SigningKeyTests(IdentityApiFactory factory) : IClassFixture<Identit
     public async Task Published_key_validates_an_issued_token()
     {
         var account = new { email = "keys@example.com", password = "Test123!" };
-        (await _client.PostAsJsonAsync("/api/auth/register", account)).EnsureSuccessStatusCode();
+        await factory.CreateAccountAsync(account.email, account.password);
         var login = await _client.PostAsJsonAsync("/api/auth/login", account);
         var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
 

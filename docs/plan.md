@@ -112,3 +112,4 @@ Adımlar:
 ## Güvenlik sıkılaştırma
 
 - 36: Servis başına veritabanı kullanıcısı. Servis yalnızca kendi veritabanına erişir, Denetim servisi kayıtları değiştiremez ve silemez.
+- 37: E-posta doğrulaması. Hesap, e-postayla gelen kod ve seçilen şifreyle oluşur; kayıt cevabı adresin kayıtlı olup olmadığını belli etmez.

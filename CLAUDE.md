@@ -77,18 +77,20 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Değişiklik talepleri `/api/change-requests` altında. Sahibin kimliği ve e-postası token'dan alınıp saklanır. Gönderilmemiş talebi yalnızca sahibi görür (Admin dahil başkasına 404); gönderileni herkes görür ama yalnızca sahibi değiştirir (403).
 - Taslağa varlık: `PUT` / `DELETE /api/change-requests/{id}/assets/{varlıkId}`. Eklerken Catalog'a (`Catalog:BaseUrl`) kullanıcının token'ıyla sorulur; varlığın adı ve türü kopyalanıp saklanır. Catalog 5 saniyede cevap vermezse veya hata dönerse 503.
 - `POST /api/change-requests/{id}/submit` ve `/cancel`. Aşama kuralları `ChangeRequest` sınıfındadır, ihlali 409 döner. Eşzamanlı değişiklikler PostgreSQL `xmin` ile yakalanır ve 409 döner. Gönderirken Catalog'a yeniden sorulmaz.
-- 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner.
+- Kayıt iki adımlıdır: `POST /api/auth/register` yalnızca e-posta alır ve hesap olsa da olmasa da aynı 202'yi döner; e-postayla kod gider. `POST /api/auth/confirm` kod ve şifreyle hesabı oluşturur. Şifre bilerek ikinci adımdadır, yoksa başkasının adresiyle kaydolan biri onun onaylamasını bekleyebilirdi. Kod 24 saat geçerli, tek kullanımlık, veritabanında yalnızca özeti durur. Adres başına saatte en fazla 5 e-posta.
+- E-posta `Smtp` ayarlarıyla MailKit üzerinden gider; geliştirme dışında şifreli bağlantı (STARTTLS) zorunludur. Yerelde Mailpit hepsini yakalar: http://localhost:8025. Gönderilemezse 503 döner, hiçbir şey kaydedilmez.
+- 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner. Hesap yoksa veya kilitliyse de şifre özeti hesaplanır, cevap süresi hesabı belli etmesin diye.
 - Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
 - Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
-- İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki kayıtlı kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
+- İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki, e-postası doğrulanmış kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
 - Gizli ayarlar user-secrets içinde: olay gönderen veya dinleyen her serviste (Impact dışında hepsi) `RabbitMq:Password`; Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`, Approval için `ConnectionStrings:ApprovalDb`, Notification için `ConnectionStrings:NotificationDb`, Audit için `ConnectionStrings:AuditDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
 - `Microsoft.Bcl.Cryptography` 10.0.16 bilerek doğrudan eklendi: JwtBearer'ın dolaylı getirdiği 10.0.2'de GHSA-jhxf-6qff-p2jg açığı var. Üst paket düzeltilmiş sürümü isteyene kadar kaldırma.
 
 ## Bilinen eksikler
 
-- Kayıttaki 409 cevabı e-postanın kayıtlı olduğunu belli eder. Cevabı gizlemek yetmez, saldırgan kayıttan sonra giriş deneyerek aynı bilgiyi öğrenir. Gerçek çözüm e-posta doğrulamasıdır.
-- E-posta sahipliği doğrulanmıyor: `Identity:AdminEmail` adresiyle önce başkası kaydolursa Admin o olur.
 - Servisler aynı RabbitMQ kullanıcısını kullanıyor: ele geçirilen bir servis başka bir servisin adına olay gönderebilir.
+- Şifre sıfırlama yok: şifresini unutan kullanıcı hesabına giremez.
+- Yanlış şifre denemesi kayıtlı hesapta veritabanına yazdığı için birkaç milisaniye daha uzun sürebilir.
 - İstek sınırı sayaçları gateway'in belleğindedir: birden fazla gateway çalışırsa her biri ayrı sayar. Gateway'in önüne başka bir proxy konursa bütün istekler aynı IP'den görünür, o zaman forwarded headers ayarı gerekir.
 - Yerelde servislere gateway'i atlayarak doğrudan da ulaşılabilir. Yayına alırken dışarıya yalnızca gateway açılmalıdır.
 
@@ -112,8 +114,8 @@ API Gateway ilk sürümü tamam: Adım 34 (yönlendirme, token kontrolü), Adım
 
 Planlanan sekiz servisin ilk sürümü hazır.
 
-Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kullanıcısı, değiştirilemeyen denetim kayıtları) tamam. Toplam 252 test geçiyor.
+Güvenlik sıkılaştırma başladı: Adım 36 (servis başına veritabanı kullanıcısı, değiştirilemeyen denetim kayıtları) ve Adım 37 (e-posta doğrulaması) tamam. Toplam 269 test geçiyor.
 
-**Sıradaki:** E-posta doğrulamasının yapılıp yapılmayacağı kullanıcıya soruldu. Kalan açıklar "Bilinen eksikler" bölümünde.
+**Sıradaki:** Bütün servisleri tek komutla Docker'da çalıştırma önerildi, kullanıcının onayı bekleniyor. Kalan açıklar "Bilinen eksikler" bölümünde.
 
 Bir adım tamamlandığında bu bölümü güncelle.

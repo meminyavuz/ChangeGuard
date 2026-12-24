@@ -9,6 +9,8 @@ namespace ChangeGuard.IdentityService.Infrastructure.Persistence;
 public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<RegistrationRequest> RegistrationRequests => Set<RegistrationRequest>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -18,6 +20,15 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
             .HasIndex(user => user.NormalizedEmail)
             .HasDatabaseName("EmailIndex")
             .IsUnique();
+
+        builder.Entity<RegistrationRequest>(request =>
+        {
+            request.Property(r => r.Id).ValueGeneratedNever();
+            request.Property(r => r.Email).HasMaxLength(256);
+            request.Property(r => r.NormalizedEmail).HasMaxLength(256);
+            request.HasIndex(r => new { r.NormalizedEmail, r.CreatedAt });
+            request.HasIndex(r => r.CodeHash).IsUnique();
+        });
 
         builder.Entity<IdentityRole<Guid>>().HasData(
             new IdentityRole<Guid>

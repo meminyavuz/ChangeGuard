@@ -43,6 +43,7 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
     [Theory]
     [InlineData("login")]
     [InlineData("register")]
+    [InlineData("confirm")]
     public async Task Signing_in_needs_no_token(string action)
     {
         var response = await factory.CreateClient().PostAsJsonAsync($"/api/auth/{action}", new { email = "ayse@example.com" });

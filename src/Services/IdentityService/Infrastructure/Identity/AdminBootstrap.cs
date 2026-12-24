@@ -29,6 +29,12 @@ public static class AdminBootstrap
             return;
         }
 
+        if (!user.EmailConfirmed)
+        {
+            app.Logger.LogWarning("The user in 'Identity:AdminEmail' has not proven to own the address; no admin role was granted.");
+            return;
+        }
+
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
         var result = await userManager.AddToRoleAsync(user, RoleNames.Admin);
