@@ -18,6 +18,7 @@
   </Folder>
   <Folder Name="/src/Shared/">
     <Project Path="src/Shared/ChangeGuard.Authentication/ChangeGuard.Authentication.csproj" />
+    <Project Path="src/Shared/ChangeGuard.ServiceClients/ChangeGuard.ServiceClients.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ChangeGuard.Testing/ChangeGuard.Testing.csproj" />

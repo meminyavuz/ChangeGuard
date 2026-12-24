@@ -1,5 +1,6 @@
 using ChangeGuard.ImpactService.Domain;
 using ChangeGuard.ImpactService.Infrastructure.Services;
+using ChangeGuard.ServiceClients;
 
 namespace ChangeGuard.ImpactService.Application;
 

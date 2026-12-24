@@ -1,3 +1,5 @@
+using ChangeGuard.ServiceClients;
+
 namespace ChangeGuard.ImpactService.Infrastructure.Services;
 
 public record ChangeRequestAsset(Guid Id, string Name, string Type);
@@ -10,6 +12,6 @@ public class ChangeRequestClient(HttpClient http)
     public async Task<ChangeRequest?> FindAsync(Guid id, string accessToken, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"api/change-requests/{id}");
-        return await http.SendAsync<ChangeRequest>(request, accessToken, cancellationToken);
+        return await http.SendAsUserAsync<ChangeRequest>(request, accessToken, cancellationToken);
     }
 }

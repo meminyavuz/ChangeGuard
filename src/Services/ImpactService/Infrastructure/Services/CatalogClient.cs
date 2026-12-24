@@ -1,3 +1,5 @@
+using ChangeGuard.ServiceClients;
+
 namespace ChangeGuard.ImpactService.Infrastructure.Services;
 
 public record CatalogAsset(Guid Id, string Name, string Type, string OwnerTeam);
@@ -15,7 +17,7 @@ public class CatalogClient(HttpClient http)
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/assets/dependents/search");
         request.Content = JsonContent.Create(new { assetIds });
 
-        return await http.SendAsync<DependentSearchResult>(request, accessToken, cancellationToken)
+        return await http.SendAsUserAsync<DependentSearchResult>(request, accessToken, cancellationToken)
             ?? throw new ServiceUnavailableException("The Catalog Service does not offer the dependent search.");
     }
 }

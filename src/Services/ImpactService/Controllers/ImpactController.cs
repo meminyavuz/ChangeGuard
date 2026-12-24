@@ -1,5 +1,6 @@
 using ChangeGuard.ImpactService.Application;
 using ChangeGuard.ImpactService.Infrastructure.Services;
+using ChangeGuard.ServiceClients;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 

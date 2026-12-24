@@ -4,6 +4,7 @@ using System.Security.Claims;
 using ChangeGuard.ChangeRequestService.Domain;
 using ChangeGuard.ChangeRequestService.Infrastructure.Catalog;
 using ChangeGuard.ChangeRequestService.Infrastructure.Persistence;
+using ChangeGuard.ServiceClients;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -139,7 +140,7 @@ public class ChangeRequestsController(
             var accessToken = await HttpContext.GetTokenAsync("access_token");
             asset = await catalog.FindAssetAsync(assetId, accessToken!, cancellationToken);
         }
-        catch (CatalogUnavailableException ex)
+        catch (ServiceUnavailableException ex)
         {
             logger.LogWarning(ex, "Could not look up asset {AssetId} in the Catalog Service.", assetId);
             return Problem(

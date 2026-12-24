@@ -55,8 +55,10 @@ dotnet ef database update --project src/Services/ApprovalService
 - Identity açık anahtarını `/.well-known/openid-configuration` ve `/.well-known/jwks.json` ile yayınlar. Diğer servisler `Jwt:MetadataAddress` ayarındaki adresten alıp önbellekte tutar.
 - Identity dışındaki servislerde her endpoint varsayılan olarak token ister (fallback policy); yalnızca `/health` açıktır.
 - Token doğrulama ve "her endpoint token ister" kuralı ortak kitaplıkta: `src/Shared/ChangeGuard.Authentication`. Identity dışındaki servisler `builder.AddIdentityTokenAuthentication()` ile kullanır. Ortak kitaplığa iş kuralı veya veri modeli konmaz.
+- Başka servise istek atan kod ortak: `src/Shared/ChangeGuard.ServiceClients` (`AddServiceClient`, `SendAsUserAsync`). Kullanıcının token'ını iletir, 5 saniye sınırı koyar, 404 için `null`, diğer hatalar için `ServiceUnavailableException` verir. Geliştirme dışında adres `https` olmalıdır. Modeller her serviste kalır.
 - Impact servisinin veritabanı ve gizli ayarı yoktur. `/health` yalnızca servisin kendisini gösterir, bağlı servisleri kontrol etmez.
 - `GET /api/change-requests/{id}/impact`: talepteki varlıklardan başlayıp Catalog'a kat kat sorar, sonucu saklamaz. Risk: etkilenen yoksa `Low`; en fazla 5 varlık ve tek ekip `Medium`; fazlası `High`; seçilen varlık Catalog'dan silinmişse ve sonuç zaten `High` değilse `Unknown`. Analiz en fazla 15 saniye (`Analysis:TimeoutSeconds`); eksik sonuç yerine 503 döner.
+- `POST /api/change-requests/{id}/approval` onayı başlatır (talebin sahibi veya Approver); o anki etki `jsonb` kolonunda saklanır. Talep başına tek onay kaydı vardır. Impact çağrısının sınırı 20 saniyedir, çünkü analiz 15 saniye sürebilir.
 - Testlerdeki sahte Identity ve token üretimi ortak: `tests/ChangeGuard.Testing`.
 - Varlıklar `/api/assets` altında: giriş yapan herkes okur, yalnızca Admin ekler ve değiştirir. Tür ve ad birlikte benzersizdir (büyük/küçük harf fark etmez), tekrarında 409. Sorumlu ekip şimdilik düz metin.
 - Bağımlılık "A, B'yi kullanıyor" demektir: `PUT` / `DELETE /api/assets/{id}/dependencies/{hedefId}` (Admin), `GET .../dependencies` ve `GET .../dependents` (giriş yapan herkes). Yalnızca doğrudan ilişkiler döner. Döngüye izin var, kendine bağımlılık 400. Başkalarının kullandığı varlık silinemez (409).
@@ -86,8 +88,8 @@ ChangeRequest ilk sürümü tamam: Adım 16 (iskelet, veritabanı, `/health`, to
 
 Etki Analizi ilk sürümü tamam: Adım 20 (token doğrulamayı ortak kitaplığa taşıma), Adım 21 (Catalog'a toplu "kim kullanıyor?" sorgusu), Adım 22 (servis iskeleti), Adım 23 (zincir ve risk hesabı).
 
-Onay: Adım 24 (Identity'ye `Approver` rolü) ve Adım 25 (servis iskeleti, veritabanı) tamam. Toplam 127 test geçiyor.
+Onay: Adım 24 (Identity'ye `Approver` rolü), Adım 25 (servis iskeleti, veritabanı) ve Adım 26 (onay başlatma) tamam. Toplam 146 test geçiyor.
 
-**Sıradaki: Adım 26, onay başlatma, risk ve etkilenenleri kaydetme.** Tasarımı henüz onaylanmadı. Kapsam ve adımlar onaylandı: `docs/plan.md`.
+**Sıradaki: Adım 27, onaylama ve reddetme.** Kapsam ve adımlar onaylandı: `docs/plan.md`.
 
 Bir adım tamamlandığında bu bölümü güncelle.
