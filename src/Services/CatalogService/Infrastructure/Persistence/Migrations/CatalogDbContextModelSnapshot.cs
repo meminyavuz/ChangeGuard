@@ -27,6 +27,14 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ImportedAs")
+                        .HasMaxLength(127)
+                        .HasColumnType("character varying(127)");
+
+                    b.Property<string>("ImportedFrom")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)");
+
                     b.Property<Guid?>("ManagedByClientId")
                         .HasColumnType("uuid");
 
@@ -52,10 +60,35 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ImportedFrom", "ImportedAs")
+                        .IsUnique();
+
                     b.HasIndex("Type", "NormalizedName")
                         .IsUnique();
 
                     b.ToTable("Assets");
+                });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.AssetColumn", b =>
+                {
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AssetId", "Name");
+
+                    b.ToTable("AssetColumns");
                 });
 
             modelBuilder.Entity("ChangeGuard.CatalogService.Domain.AssetDependency", b =>
@@ -66,7 +99,13 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DependsOnId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("Columns")
+                        .HasColumnType("text[]");
+
                     b.Property<bool>("DeclaredByClient")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ImportedFromDatabase")
                         .HasColumnType("boolean");
 
                     b.HasKey("AssetId", "DependsOnId");
@@ -102,6 +141,15 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
                     b.HasIndex("OccurredAt");
 
                     b.ToTable("OutboxMessages", (string)null);
+                });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.AssetColumn", b =>
+                {
+                    b.HasOne("ChangeGuard.CatalogService.Domain.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ChangeGuard.CatalogService.Domain.AssetDependency", b =>

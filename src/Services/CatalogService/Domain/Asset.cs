@@ -5,6 +5,9 @@ public enum AssetType
     Service,
     Database,
     Table,
+
+    /// <summary>A saved query of a database that is read like a table.</summary>
+    View,
     Report,
     Queue,
 
@@ -32,6 +35,12 @@ public class Asset
     /// <summary>The program that keeps this asset up to date, or null when admins do it by hand.</summary>
     public Guid? ManagedByClientId { get; private set; }
 
+    /// <summary>The database that the table or view was imported from.</summary>
+    public string? ImportedFrom { get; private set; }
+
+    /// <summary>Schema and name in that database, for example "public.Customers". The catalog can use another name.</summary>
+    public string? ImportedAs { get; private set; }
+
     private Asset()
     {
     }
@@ -51,6 +60,12 @@ public class Asset
     }
 
     public void HandOverTo(Guid? clientId) => ManagedByClientId = clientId;
+
+    public void MarkAsImported(string database, string name)
+    {
+        ImportedFrom = database;
+        ImportedAs = name;
+    }
 
     public static string Normalize(string name) => name.Trim().ToUpperInvariant();
 }

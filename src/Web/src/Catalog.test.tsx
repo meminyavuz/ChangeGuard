@@ -23,6 +23,7 @@ const assetPage = (item: object, uses: () => object[], usedBy: () => object[]) =
   'GET /api/assets/t/dependencies': () => json(uses()),
   'GET /api/assets/t/dependents': () => json(usedBy()),
   'GET /api/assets/t/impact': noImpact,
+  'GET /api/assets/t/columns': () => json({ columns: [], unknownUsers: [] }),
   'GET /api/clients': () => json([]),
   'GET /api/assets/teams': teams,
 })

@@ -4,6 +4,7 @@ import type { Asset, Impact } from '../api'
 import { AssetForm, type AssetInput } from '../components/AssetForm'
 import { AssetManager } from '../components/AssetManager'
 import { AssetPicker } from '../components/AssetPicker'
+import { ColumnsPanel } from '../components/ColumnsPanel'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { FollowTeam } from '../components/FollowedTeams'
 import { AssetIcon } from '../components/Icon'
@@ -146,6 +147,8 @@ function Details({ asset, url, reload }: { asset: Asset; url: string; reload: ()
           </>
         )}
       </section>
+
+      {(asset.type === 'Table' || asset.type === 'View') && <ColumnsPanel url={url} />}
 
       {impact.error && <ErrorMessage message={`Etki hesaplanamadı. ${impact.error.message}`} onRetry={impact.reload} />}
       {!impact.error && !impact.data && <p role="status">Etki hesaplanıyor…</p>}

@@ -35,7 +35,10 @@ export function CatalogPage() {
       <div className="title">
         <h1>Katalog</h1>
         {user!.roles.includes('Admin') && (
-          <Link to="/catalog/new" className="button primary"><Icon name="plus" /> Varlık ekle</Link>
+          <div className="actions">
+            <Link to="/catalog/import" className="button"><Icon name="database" /> Veritabanından al</Link>
+            <Link to="/catalog/new" className="button primary"><Icon name="plus" /> Varlık ekle</Link>
+          </div>
         )}
       </div>
       {state?.deleted && <p role="status" className="notice">{state.deleted} katalogdan silindi.</p>}

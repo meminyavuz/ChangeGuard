@@ -11,6 +11,7 @@ import { ChangeRequestsPage } from './pages/ChangeRequestsPage'
 import { ClientsPage } from './pages/ClientsPage'
 import { ForgotPasswordPage, RegisterPage } from './pages/EmailCodePage'
 import { HomePage } from './pages/HomePage'
+import { ImportPage } from './pages/ImportPage'
 import { NewAssetPage } from './pages/NewAssetPage'
 import { NewChangeRequestPage } from './pages/NewChangeRequestPage'
 import { NotificationsPage } from './pages/NotificationsPage'
@@ -63,6 +64,7 @@ function SignedIn() {
         <Route path="/change-requests/:id" element={<ChangeRequestPage onChange={reload} />} />
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/catalog/new" element={<NewAssetPage />} />
+        <Route path="/catalog/import" element={<AdminOnly><ImportPage /></AdminOnly>} />
         <Route path="/catalog/:id" element={<AssetPage />} />
         <Route path="/notifications" element={<NotificationsPage onChange={unread.reload} />} />
         <Route path="/admin/users" element={<AdminOnly><UsersPage /></AdminOnly>} />

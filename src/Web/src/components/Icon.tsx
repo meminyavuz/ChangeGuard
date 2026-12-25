@@ -18,6 +18,7 @@ const paths = {
   service: 'M4 5h16v5H4zM4 14h16v5H4zM7.5 7.5h.01M7.5 16.5h.01',
   database: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
   table: 'M4 5h16v14H4zM4 10h16M10 10v9M4 14.5h16',
+  view: 'M3 12c2.5-4.5 5.5-6.5 9-6.5s6.5 2 9 6.5c-2.5 4.5-5.5 6.5-9 6.5s-6.5-2-9-6.5M12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4',
   report: 'M4 20h16M7 16v-5M12 16V5M17 16v-8',
   queue: 'M4 7h9M4 12h9M4 17h9M16 9l4 3-4 3',
   externalApi: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M4 12h16M12 4c5 4.5 5 11.5 0 16M12 4c-5 4.5-5 11.5 0 16',
@@ -28,7 +29,7 @@ const paths = {
 export type IconName = keyof typeof paths
 
 const assetIcons: Record<string, IconName> = {
-  Service: 'service', Database: 'database', Table: 'table', Report: 'report',
+  Service: 'service', Database: 'database', Table: 'table', View: 'view', Report: 'report',
   Queue: 'queue', ExternalApi: 'externalApi', Application: 'application', File: 'file',
 }
 

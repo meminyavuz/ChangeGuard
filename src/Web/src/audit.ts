@@ -33,6 +33,11 @@ const events: Record<string, [name: string, describe: (details: Details) => Sent
   'asset.created': ['Varlık eklendi', (d) => asset(d, 'ekledi')],
   'asset.updated': ['Varlık değişti', (d) => ({ ...asset(d, 'değiştirdi'), more: assetChanges(d) })],
   'asset.deleted': ['Varlık silindi', (d) => ({ text: `${d.name} varlığını sildi` })],
+  'asset.imported': ['Veritabanı alındı', (d) => ({
+    text: `${d.database} veritabanının tablolarını kataloğa aldı`,
+    more: `${d.created.length} yeni, ${d.changed.length} değişen, ${d.addedDependencies} yeni bağlantı`,
+    to: `/catalog?search=${encodeURIComponent(`${d.database}.`)}`,
+  })],
   'asset.client-changed': ['Varlık devredildi', (d) => asset(d, d.clientId ? 'bir makine hesabına devretti' : 'makine hesabından geri aldı')],
   'dependency.added': ['Bağlantı eklendi', (d) => dependency(d, 'ekledi')],
   'dependency.removed': ['Bağlantı kaldırıldı', (d) => dependency(d, 'kaldırdı')],

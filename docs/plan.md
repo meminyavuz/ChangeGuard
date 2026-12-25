@@ -19,7 +19,7 @@ Sıra bağımlılığa göredir: her servis öncekilerin bilgisini kullanır. İ
 
 ## Katalog, ilk sürüm
 
-- **Varlık:** ad, tür (servis, veritabanı, tablo, rapor; Adım 43 ile kuyruk, dış API, uygulama, dosya), sorumlu ekip.
+- **Varlık:** ad, tür (servis, veritabanı, tablo, rapor; Adım 43 ile kuyruk, dış API, uygulama, dosya; Adım 53 ile view), sorumlu ekip.
 - **Bağımlılık:** "A, B'yi kullanıyor" bilgisi. Yalnızca doğrudan bağımlılık sorgulanır; zincirleme etki Etki Analizi servisinin işidir.
 - **Yetki:** Giriş yapan herkes görür, yalnızca `Admin` ekler ve değiştirir. Identity'nin token'ı açık anahtarla doğrulanır.
 
@@ -155,4 +155,22 @@ Adımlar:
 
 - 46: İskelet, giriş, talep listesi, Docker ve CI
 - 47: Talep oluşturma, etki zinciri ve risk, onaylama ve reddetme
-- 48: Katalog, bildirimler ve ekip takibi
+- 48: Kayıt ve şifre yenileme ekranları
+- 49: Menü, ana sayfa, etki haritası, hızlı arama ve onay bekleyenler
+- 50: Katalog ve varlık sayfası
+- 51: Bildirimler ve ekip takibi
+- 52: Kullanıcılar, makine hesapları ve denetim kayıtları
+
+## Kolon düzeyinde etki
+
+Amaç, "bu tablo etkileniyor" yerine "bu kolonu şunlar kullanıyor" diyebilmek ve bunu elle veri girişi olmadan yapmak.
+
+- **Kanıt:** Bir kolon için üç cevap vardır: kullanılıyor, bilinmiyor, bilinen kullanan yok. Bilinmeyen hiçbir zaman "kullanılmıyor" sayılmaz.
+- **Gizlilik:** Ekip betiği kendi ortamında çalıştırır. ChangeGuard'a yalnızca adlar gelir, veri ve veritabanı şifresi gelmez.
+
+Adımlar (her birinin tasarımı ayrıca onaylanır):
+
+- 53: Tabloları, view'ları, kolonları ve foreign key'leri PostgreSQL'den alma
+- 54: Servislerin kullandığı kolonlar: çalışan sorgulardan veya CSV'den
+- 55: Talepte kolon değişikliği (silme, ad veya tür değiştirme) ve etkisi
+- 56: Nedenleriyle birlikte risk puanı

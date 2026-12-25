@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\Services\CatalogService\ChangeGuard.CatalogService.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\src\Web\src\postgres-schema.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

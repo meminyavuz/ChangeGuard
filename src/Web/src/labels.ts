@@ -41,6 +41,7 @@ const assetTypeNames: Record<string, string> = {
   Service: 'Servis',
   Database: 'Veritabanı',
   Table: 'Tablo',
+  View: 'View',
   Report: 'Rapor',
   Queue: 'Kuyruk',
   ExternalApi: 'Dış API',

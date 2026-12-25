@@ -11,5 +11,27 @@ public record AssetUpdated(Guid AssetId, string Name, AssetType Type, string Own
 /// <summary>Published as "dependency.added" and "dependency.removed".</summary>
 public record DependencyEvent(Guid AssetId, string AssetName, Guid DependsOnId, string DependsOnName);
 
+public record ImportedAsset(Guid AssetId, string Name);
+
+/// <summary>What an import changed in a table or view that the catalog already knew.</summary>
+/// <param name="ChangedColumns">Columns with another data type.</param>
+public record ChangedRelation(
+    Guid AssetId,
+    string Name,
+    AssetType Type,
+    bool TypeChanged,
+    IReadOnlyList<string> AddedColumns,
+    IReadOnlyList<string> RemovedColumns,
+    IReadOnlyList<string> ChangedColumns);
+
+/// <summary>Published as "asset.imported", once for a whole database.</summary>
+public record AssetsImported(
+    string Database,
+    IReadOnlyList<ImportedAsset> Created,
+    IReadOnlyList<ChangedRelation> Changed,
+    int AddedDependencies,
+    int UpdatedDependencies,
+    int RemovedDependencies);
+
 /// <summary>Published as "asset.client-changed". The client is null when the asset is managed by hand again.</summary>
 public record AssetClientChanged(Guid AssetId, string Name, Guid? ClientId, Guid? PreviousClientId);

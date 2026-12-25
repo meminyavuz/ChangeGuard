@@ -61,6 +61,51 @@ export type Asset = AssetReference & {
   managedByClientId?: string | null
 }
 
+/** The columns of a table or view, with everything that is known to use each of them. */
+export type AssetColumns = {
+  columns: { name: string; dataType: string; usedBy: { id: string; name: string }[] }[]
+  /** They use the table, but nobody knows which columns. */
+  unknownUsers: { id: string; name: string }[]
+}
+
+export type ImportedRelation = {
+  schema: string
+  name: string
+  type: string
+  columns: { name: string; dataType: string }[]
+  ownerTeam?: string
+}
+
+/** The structure of a database, as postgres-schema.sql writes it. */
+export type SchemaFile = {
+  database: string
+  relations: ImportedRelation[]
+  /** Columns are null when they are not known. */
+  usages: { schema: string; name: string; usesSchema: string; usesName: string; columns: string[] | null }[]
+}
+
+export type ChangedRelation = {
+  assetId: string
+  name: string
+  type: string
+  typeChanged: boolean
+  addedColumns: string[]
+  removedColumns: string[]
+  changedColumns: string[]
+}
+
+/** What an import would do, or did. */
+export type SchemaImport = {
+  created: { schema: string; table: string; name: string; type: string; columnCount: number }[]
+  changed: ChangedRelation[]
+  unchangedCount: number
+  /** Imported earlier, but not in the database anymore. */
+  missing: Asset[]
+  addedDependencies: number
+  updatedDependencies: number
+  removedDependencies: number
+}
+
 export type AssetListItem = Asset & { dependentCount: number }
 
 export type Team = { name: string; assetCount: number }

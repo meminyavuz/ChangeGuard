@@ -36,8 +36,8 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
             // A repeated or simultaneous identical request changes nothing.
             added = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO "AssetDependencies" ("AssetId", "DependsOnId", "DeclaredByClient")
-                VALUES ({id}, {dependsOnId}, FALSE)
+                INSERT INTO "AssetDependencies" ("AssetId", "DependsOnId", "DeclaredByClient", "ImportedFromDatabase")
+                VALUES ({id}, {dependsOnId}, FALSE, FALSE)
                 ON CONFLICT DO NOTHING
                 """);
         }
@@ -52,10 +52,14 @@ public class AssetDependenciesController(CatalogDbContext db) : ControllerBase
         }
         else
         {
-            // The admin vouches for it from now on, so the next sync must not remove it.
+            // The admin vouches for it from now on, so the next sync or import must not remove it.
+            // It can mean more than the imported columns, so they do not count anymore.
             await db.AssetDependencies
                 .Where(d => d.AssetId == id && d.DependsOnId == dependsOnId)
-                .ExecuteUpdateAsync(set => set.SetProperty(d => d.DeclaredByClient, false));
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(d => d.DeclaredByClient, false)
+                    .SetProperty(d => d.ImportedFromDatabase, false)
+                    .SetProperty(d => d.Columns, (string[]?)null));
         }
 
         await transaction.CommitAsync();

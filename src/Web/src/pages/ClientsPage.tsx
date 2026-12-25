@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, type ApiClient } from '../api'
+import { Copyable } from '../components/Copyable'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Icon } from '../components/Icon'
 import { useAction, useLoad } from '../hooks'
@@ -101,28 +102,6 @@ function SecretPanel({ clientId, name, secret, onClose }: Secret & { onClose: ()
       <Copyable name="CHANGEGUARD_CLIENT_SECRET" value={secret} />
       <button type="button" onClick={onClose}>Kaydettim, kapat</button>
     </section>
-  )
-}
-
-function Copyable({ name, value }: { name: string; value: string }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      setState('copied')
-    } catch {
-      setState('failed')
-    }
-  }
-
-  return (
-    <div className="copyable">
-      <small>{name}</small>
-      <code>{value}</code>
-      <button type="button" aria-label={`Kopyala: ${name}`} onClick={copy}>{state === 'copied' ? 'Kopyalandı' : 'Kopyala'}</button>
-      {state === 'failed' && <small role="status">Kopyalanamadı, elle seçip kopyala.</small>}
-    </div>
   )
 }
 

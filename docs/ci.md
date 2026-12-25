@@ -25,7 +25,7 @@ Ekip, sistemlerini ve kullandıklarını kendi reposundaki `changeguard.json` do
 Bir listedir. Her varlık için:
 
 - `name`, `ownerTeam`: ad ve sorumlu ekip.
-- `type`: `Service`, `Database`, `Table`, `Report`, `Queue`, `ExternalApi`, `Application` veya `File`.
+- `type`: `Service`, `Database`, `Table`, `View`, `Report`, `Queue`, `ExternalApi`, `Application` veya `File`.
 - `uses`: doğrudan kullandıkları, tür ve adla. Yoksa boş liste (`[]`) yazılır.
 
 Listeye yazılmayan bir bağlantıyı ChangeGuard bilemez. Kod yeni bir sistemi kullanmaya başlayınca bu dosya da aynı PR'da güncellenmelidir.

@@ -20,6 +20,14 @@ public record AssetResponse(Guid Id, string Name, AssetType Type, string OwnerTe
 public record AssetListItem(
     Guid Id, string Name, AssetType Type, string OwnerTeam, Guid? ManagedByClientId, int DependentCount);
 
+/// <param name="UsedBy">Everything that is known to use this column.</param>
+public record ColumnResponse(string Name, string DataType, IReadOnlyList<AssetName> UsedBy);
+
+public record AssetName(Guid Id, string Name);
+
+/// <param name="UnknownUsers">They use the asset, but nobody knows which columns.</param>
+public record AssetColumnsResponse(IReadOnlyList<ColumnResponse> Columns, IReadOnlyList<AssetName> UnknownUsers);
+
 public record TeamResponse(string Name, int AssetCount);
 
 public record AssetPageResponse(IReadOnlyList<AssetListItem> Items, int Page, int PageSize, int TotalCount);
@@ -90,6 +98,32 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     {
         var asset = await db.Assets.FindAsync(id);
         return asset is null ? NotFound() : ToResponse(asset);
+    }
+
+    /// <summary>The columns of a table or view, and who uses each of them. Empty when it was not imported.</summary>
+    [HttpGet("{id:guid}/columns")]
+    public async Task<ActionResult<AssetColumnsResponse>> Columns(Guid id)
+    {
+        if (!await db.Assets.AnyAsync(a => a.Id == id))
+        {
+            return NotFound();
+        }
+
+        var columns = await db.AssetColumns.AsNoTracking()
+            .Where(c => c.AssetId == id)
+            .OrderBy(c => c.Position).ThenBy(c => c.Name)
+            .ToListAsync();
+        var users = await (
+            from dependency in db.AssetDependencies
+            join asset in db.Assets on dependency.AssetId equals asset.Id
+            where dependency.DependsOnId == id
+            orderby asset.NormalizedName, asset.Id
+            select new { Asset = new AssetName(asset.Id, asset.Name), dependency.Columns }).ToListAsync();
+
+        return new AssetColumnsResponse(
+            [.. columns.Select(c => new ColumnResponse(
+                c.Name, c.DataType, [.. users.Where(u => u.Columns?.Contains(c.Name) == true).Select(u => u.Asset)]))],
+            [.. users.Where(u => u.Columns is null).Select(u => u.Asset)]);
     }
 
     /// <summary>Finds every asset that directly uses at least one of the given assets.</summary>
