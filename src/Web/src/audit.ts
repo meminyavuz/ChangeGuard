@@ -40,6 +40,11 @@ const events: Record<string, [name: string, describe: (details: Details) => Sent
   })],
   'asset.client-changed': ['Varlık devredildi', (d) => asset(d, d.clientId ? 'bir makine hesabına devretti' : 'makine hesabından geri aldı')],
   'dependency.added': ['Bağlantı eklendi', (d) => dependency(d, 'ekledi')],
+  'dependency.imported': ['Sorgular alındı', (d) => ({
+    text: `${d.database} veritabanında hangi servisin ne kullandığını sorgulardan aldı`,
+    more: `${d.addedDependencies} yeni bağlantı, ${d.addedColumns} yeni kolon kullanımı. ${d.users
+      .map((user: Details) => `${user.name}: ${user.assetName ?? 'servis değil'}`).join(', ')}`,
+  })],
   'dependency.removed': ['Bağlantı kaldırıldı', (d) => dependency(d, 'kaldırdı')],
   'change-request.submitted': ['Talep gönderildi', (d) => request(d, 'talebini gönderdi')],
   'change-request.cancelled': ['Talep iptal edildi', (d) => request(d, 'talebini iptal etti')],

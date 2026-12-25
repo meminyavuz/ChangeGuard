@@ -1,4 +1,4 @@
-import type { ImportedRelation, SchemaFile } from './api'
+import type { ImportedRelation, QueryFile, SchemaFile } from './api'
 
 export const keyOf = ({ schema, name }: { schema: string; name: string }) => `${schema}.${name}`
 
@@ -6,14 +6,33 @@ export const keyOf = ({ schema, name }: { schema: string; name: string }) => `${
 export const isToolTable = (table: string) =>
   /^(__EFMigrationsHistory|schema_migrations|ar_internal_metadata|flyway_schema_history|databasechangelog(lock)?|alembic_version|knex_migrations(_lock)?|_prisma_migrations|django_migrations)$/i.test(table)
 
-/** Reads the file that the SQL script wrote. Throws an explanation when it is something else. */
-export async function readSchema(file: File): Promise<SchemaFile> {
-  let content: Partial<SchemaFile> | null = null
+async function parse<T>(file: File): Promise<Partial<T> | null> {
   try {
-    content = JSON.parse(await file.text())
+    return JSON.parse(await file.text())
   } catch {
-    // Explained below.
+    // The caller explains it, together with other wrong files.
+    return null
   }
+}
+
+/** Reads the file of postgres-queries.sql. Throws an explanation when it is something else. */
+export async function readQueries(file: File): Promise<QueryFile> {
+  const content = await parse<QueryFile & SchemaFile>(file)
+  if (content?.relations) throw new Error('Bu, tabloların dosyası. Onu “Tablolar ve kolonlar” bölümünde yükle, burada queries.json gerekiyor.')
+  if (typeof content?.database !== 'string' || typeof content.takenAt !== 'string' || !Array.isArray(content.usages)) {
+    throw new Error('Bu dosya betiğin yazdığı dosya değil veya yarım kalmış. Komutu yeniden çalıştırıp çıkan dosyayı seç.')
+  }
+  // Without them a used column would look unused.
+  if (content.hiddenQueries) {
+    throw new Error(`${content.hiddenQueries} sorgu, betiği çalıştıran kullanıcıdan gizlenmiş, bu yüzden dosya eksik. O kullanıcıya pg_read_all_stats yetkisi verip betiği yeniden çalıştır.`)
+  }
+  return content as QueryFile
+}
+
+/** Reads the file of postgres-schema.sql. Throws an explanation when it is something else. */
+export async function readSchema(file: File): Promise<SchemaFile> {
+  const content = await parse<SchemaFile & QueryFile>(file)
+  if (content?.takenAt) throw new Error('Bu, sorguların dosyası. Onu “Servislerin sorguları” bölümünde yükle, burada schema.json gerekiyor.')
   if (typeof content?.database !== 'string' || !Array.isArray(content.relations) || !Array.isArray(content.usages)) {
     throw new Error('Bu dosya betiğin yazdığı dosya değil veya yarım kalmış. Komutu yeniden çalıştırıp çıkan dosyayı seç.')
   }

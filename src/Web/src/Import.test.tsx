@@ -31,6 +31,20 @@ const choose = async (content: unknown) => userEvent.upload(
 const figure = (name: string) => screen.getByText(name).nextElementSibling!.textContent
 const saveButton = () => screen.getByRole('button', { name: 'Kataloğa kaydet' }) as HTMLButtonElement
 
+const queries = {
+  database: 'shop', since: '2026-01-01T00:00:00Z', takenAt: '2026-06-01T00:00:00Z', evictions: 0, hiddenQueries: 0,
+  usages: [{ user: 'order_service', schema: 'public', name: 'Customers', columns: ['Id'], unknown: false }],
+}
+const PreviewUsage = 'POST /api/usage-imports/preview'
+const SaveUsage = 'POST /api/usage-imports'
+const observed = (name: string, changes: object = {}) => ({
+  name, isDecided: false, service: null, suggestion: null,
+  tables: [{ assetId: 'c', name: 'shop.Customers', columns: ['Id', 'Email'], unknown: false }], ...changes,
+})
+const orders = { id: 'o', name: 'OrderService' }
+const planOf = (users: object[], changes: object = {}) => () => json({ databases: ['crm', 'shop'], users, missingTables: [], ...changes })
+const rowOf = (name: string) => within(screen.getByRole('listitem', { name }))
+
 afterEach(() => {
   cleanup()
   sessionStorage.clear()
@@ -181,4 +195,100 @@ test('table without known columns says so', async () => {
   open('/catalog/t', tokenFor('ayse@example.com'))
 
   expect(await screen.findByText(/Kolonları henüz bilinmiyor/)).toBeTruthy()
+})
+
+test('admin says which service every database user is', async () => {
+  const changes = serve({
+    ...teams,
+    [PreviewUsage]: planOf([
+      observed('order_service', { suggestion: orders }),
+      observed('report', { isDecided: true, service: { id: 'r', name: 'Aylık rapor' } }),
+      observed('postgres', { isDecided: true }),
+      observed('stock_app', { tables: [{ assetId: 'c', name: 'shop.Customers', columns: [], unknown: true }] }),
+      observed('basket'),
+    ]),
+    'GET /api/assets?pageSize=20&search=sepet': () => json({
+      items: [{ id: 'x', name: 'shop.Sepet', type: 'Table', ownerTeam: 'Depo' }, { id: 'b', name: 'Sepet servisi', type: 'Service', ownerTeam: 'Depo' }],
+      page: 1, pageSize: 20, totalCount: 2,
+    }),
+    [SaveUsage]: () => json({ addedDependencies: 3, addedColumns: 5, services: [orders] }),
+  })
+  open('/catalog/import/queries', admin)
+  expect(decodeURIComponent((await screen.findByRole('link', { name: 'Betiği indir' })).getAttribute('href')!)).toContain('pg_stat_statements')
+  await choose(queries)
+
+  // A similar name is only a suggestion, and the admin has to notice it.
+  expect(await screen.findByText('Ada göre öneri, kontrol et')).toBeTruthy()
+  expect(rowOf('report').getByText('Aylık rapor')).toBeTruthy()
+  expect(rowOf('stock_app').getByText('Bütün kolonları okuyor olabilir')).toBeTruthy()
+  expect(screen.getByText('2 kullanıcı için karar ver.')).toBeTruthy()
+  expect(saveButton().disabled).toBe(true)
+
+  await userEvent.click(rowOf('stock_app').getByRole('button', { name: 'Yeni servis' }))
+  expect((rowOf('stock_app').getByLabelText('Servisin adı') as HTMLInputElement).value).toBe('StockApp')
+  await userEvent.type(rowOf('stock_app').getByLabelText('Sorumlu ekip'), 'Depo')
+  await userEvent.click(rowOf('basket').getByRole('button', { name: 'Katalogdaki servis' }))
+  await userEvent.type(rowOf('basket').getByLabelText('Varlık ara'), 'sepet')
+  await userEvent.click(await rowOf('basket').findByRole('button', { name: 'Ekle: Sepet servisi' }))
+  expect(screen.queryByText('shop.Sepet')).toBeNull()
+  await userEvent.click(saveButton())
+
+  expect((await screen.findByRole('link', { name: 'OrderService' })).getAttribute('href')).toBe('/catalog/o')
+  expect(changes.find((change) => change.call === SaveUsage)!.body.users).toEqual([
+    { name: 'order_service', assetId: 'o' }, { name: 'report', assetId: 'r' }, { name: 'postgres' },
+    { name: 'stock_app', newService: { name: 'StockApp', ownerTeam: 'Depo' } }, { name: 'basket', assetId: 'b' },
+  ])
+})
+
+test('short and incomplete query statistics are explained', async () => {
+  serve({ ...teams, [PreviewUsage]: planOf([observed('order_service')], { missingTables: ['public.Logs'] }) })
+  open('/catalog/import/queries', admin)
+  await choose({ ...queries, since: '2026-05-20T00:00:00Z', evictions: 4 })
+
+  expect(await screen.findByText(/yalnızca 12 gün/)).toBeTruthy()
+  expect(screen.getByText(/kayıttan atılmış/)).toBeTruthy()
+  expect(screen.getByText('1 tablo katalogda yok ve atlanacak')).toBeTruthy()
+})
+
+test('file of another database is matched by hand', async () => {
+  const changes = serve({ ...teams, [PreviewUsage]: (body) => planOf(body.database === 'crm' ? [observed('order_service')] : [])() })
+  open('/catalog/import/queries', admin)
+  await choose({ ...queries, database: 'crm_live' })
+
+  expect(await screen.findByText(/tabloları katalogda bu adla yok/)).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText('Katalogdaki veritabanı'), 'crm')
+  expect(await screen.findByRole('listitem', { name: 'order_service' })).toBeTruthy()
+  expect(changes.map((change) => change.body.database)).toEqual(['crm_live', 'crm'])
+})
+
+test('tables have to be imported before the queries', async () => {
+  serve({ ...teams, [PreviewUsage]: planOf([], { databases: [] }) })
+  open('/catalog/import/queries', admin)
+  await choose(queries)
+
+  expect((await screen.findByRole('link', { name: 'tabloları al' })).getAttribute('href')).toBe('/catalog/import')
+})
+
+test('files with hidden queries and mixed up files are refused', async () => {
+  serve(teams)
+  open('/catalog/import/queries', admin)
+  await choose({ ...queries, hiddenQueries: 3 })
+  expect((await screen.findByRole('alert')).textContent).toContain('pg_read_all_stats')
+  await choose(schema)
+  await expect.poll(() => screen.getByRole('alert').textContent).toContain('tabloların dosyası')
+
+  await userEvent.click(screen.getByRole('link', { name: 'Tablolar ve kolonlar' }))
+  await choose(queries)
+  await expect.poll(() => screen.getByRole('alert').textContent).toContain('sorguların dosyası')
+})
+
+test('column shows when a query last used it', async () => {
+  serve(tablePage(() => json({
+    columns: [{ name: 'Email', dataType: 'text', usedBy: [{ ...orders, lastSeenAt: new Date(Date.now() - 3 * 86_400_000).toISOString() }] }],
+    unknownUsers: [], queriesSince: '2026-01-01T00:00:00Z', queriesUntil: '2026-06-01T00:00:00Z',
+  })))
+  open('/catalog/t', tokenFor('ayse@example.com'))
+
+  expect(await screen.findByText('3 gün önce')).toBeTruthy()
+  expect(screen.getByText(/1 Oca 2026 – 1 Haz 2026 kaydından/)).toBeTruthy()
 })

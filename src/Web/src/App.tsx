@@ -15,6 +15,7 @@ import { ImportPage } from './pages/ImportPage'
 import { NewAssetPage } from './pages/NewAssetPage'
 import { NewChangeRequestPage } from './pages/NewChangeRequestPage'
 import { NotificationsPage } from './pages/NotificationsPage'
+import { QueryImportPage } from './pages/QueryImportPage'
 import { SignInPage } from './pages/SignInPage'
 import { UsersPage } from './pages/UsersPage'
 import { useSession } from './session'
@@ -65,6 +66,7 @@ function SignedIn() {
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/catalog/new" element={<NewAssetPage />} />
         <Route path="/catalog/import" element={<AdminOnly><ImportPage /></AdminOnly>} />
+        <Route path="/catalog/import/queries" element={<AdminOnly><QueryImportPage /></AdminOnly>} />
         <Route path="/catalog/:id" element={<AssetPage />} />
         <Route path="/notifications" element={<NotificationsPage onChange={unread.reload} />} />
         <Route path="/admin/users" element={<AdminOnly><UsersPage /></AdminOnly>} />

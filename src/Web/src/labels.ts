@@ -62,6 +62,10 @@ const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeS
 
 export const formatDate = (value: string) => dateFormat.format(new Date(value))
 
+const shortDayFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium' })
+
+export const formatShortDay = (value: string) => shortDayFormat.format(new Date(value))
+
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short' })
 
 export const formatTime = (value: string) => timeFormat.format(new Date(value))

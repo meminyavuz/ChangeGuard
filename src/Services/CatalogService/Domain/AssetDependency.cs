@@ -12,7 +12,10 @@ public class AssetDependency
     /// <summary>Whether it comes from the structure of a database, such as a foreign key.</summary>
     public bool ImportedFromDatabase { get; private set; }
 
-    /// <summary>The columns that it uses, sorted by name. Null when they are not known, which is not the same as none.</summary>
+    /// <summary>
+    /// The columns that the structure of the database shows, sorted by name. Null when they are not known,
+    /// which is not the same as none. What queries showed is in <see cref="ObservedColumn"/>.
+    /// </summary>
     public string[]? Columns { get; private set; }
 
     private AssetDependency()
@@ -27,6 +30,13 @@ public class AssetDependency
         DeclaredByClient = true;
     }
 
+    /// <summary>The queries of a service showed it. Only an admin removes it.</summary>
+    public static AssetDependency Observed(Guid assetId, Guid dependsOnId) => new()
+    {
+        AssetId = assetId,
+        DependsOnId = dependsOnId
+    };
+
     public static AssetDependency FromDatabase(Guid assetId, Guid dependsOnId, string[]? columns) => new()
     {
         AssetId = assetId,
@@ -34,6 +44,9 @@ public class AssetDependency
         ImportedFromDatabase = true,
         Columns = columns
     };
+
+    /// <summary>The queries showed it too, so it must stay when the program does not list it anymore.</summary>
+    public void KeepAfterSync() => DeclaredByClient = false;
 
     /// <returns>Whether anything was different.</returns>
     public bool ChangeColumns(string[]? columns)

@@ -33,5 +33,12 @@ public record AssetsImported(
     int UpdatedDependencies,
     int RemovedDependencies);
 
+/// <param name="AssetId">The service, or null when the user is not one.</param>
+public record ImportedUser(string Name, Guid? AssetId, string? AssetName);
+
+/// <summary>Published as "dependency.imported", once for the query statistics of a database.</summary>
+public record UsagesImported(
+    string Database, IReadOnlyList<ImportedUser> Users, int AddedDependencies, int AddedColumns);
+
 /// <summary>Published as "asset.client-changed". The client is null when the asset is managed by hand again.</summary>
 public record AssetClientChanged(Guid AssetId, string Name, Guid? ClientId, Guid? PreviousClientId);

@@ -115,6 +115,63 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
                     b.ToTable("AssetDependencies");
                 });
 
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.DatabaseUser", b =>
+                {
+                    b.Property<string>("Database")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Database", "Name");
+
+                    b.HasIndex("AssetId");
+
+                    b.ToTable("DatabaseUsers");
+                });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.ObservedColumn", b =>
+                {
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DependsOnId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AssetId", "DependsOnId", "Name");
+
+                    b.ToTable("ObservedColumns");
+                });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.QueryStatistics", b =>
+                {
+                    b.Property<string>("Database")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)");
+
+                    b.Property<DateTimeOffset?>("Since")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("TakenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Database");
+
+                    b.ToTable("QueryStatistics");
+                });
+
             modelBuilder.Entity("ChangeGuard.Messaging.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -164,6 +221,23 @@ namespace ChangeGuard.CatalogService.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("DependsOnId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.DatabaseUser", b =>
+                {
+                    b.HasOne("ChangeGuard.CatalogService.Domain.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("ChangeGuard.CatalogService.Domain.ObservedColumn", b =>
+                {
+                    b.HasOne("ChangeGuard.CatalogService.Domain.AssetDependency", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId", "DependsOnId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

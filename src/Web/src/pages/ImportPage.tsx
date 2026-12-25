@@ -1,16 +1,13 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type ChangedRelation, type SchemaFile, type SchemaImport, type Team } from '../api'
-import { Copyable } from '../components/Copyable'
 import { ErrorMessage } from '../components/ErrorMessage'
-import { AssetIcon, Icon } from '../components/Icon'
+import { AssetIcon } from '../components/Icon'
+import { ScriptImport } from '../components/ScriptImport'
 import { useDebounced, useLoad } from '../hooks'
 import script from '../postgres-schema.sql?raw'
 import { isToolTable, keyOf, readSchema, teamOf, toRequest } from '../schema'
 import { useSession } from '../session'
-
-const ScriptName = 'changeguard-schema.sql'
-const Command = `psql -XAtq -h SUNUCU -U KULLANICI -d VERITABANI -f ${ScriptName} -o schema.json`
 
 function problem(reason: unknown) {
   if (reason instanceof ApiError && reason.fields.includes('DuplicateNames')) {
@@ -22,60 +19,20 @@ function problem(reason: unknown) {
   return (reason as Error).message
 }
 
-/** Brings the tables and columns of a database into the catalog: run a script, choose its file, check, save. */
+/** Brings the tables and columns of a database into the catalog. */
 export function ImportPage() {
-  const [file, setFile] = useState<SchemaFile | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [reading, setReading] = useState(0)
-
-  async function choose(chosen: File | undefined) {
-    if (!chosen) return
-    setError(null)
-    setFile(null)
-    try {
-      setFile(await readSchema(chosen))
-      setReading((count) => count + 1)
-    } catch (reason) {
-      setError((reason as Error).message)
-    }
-  }
-
   return (
     <>
       <p><Link to="/catalog">← Katalog</Link></p>
       <h1>Tabloları veritabanından al</h1>
-      {!file && (
-        <section className="panel" aria-label="Betiği çalıştır">
-          <h2><span className="step">1</span> Betiği kendi veritabanında çalıştır</h2>
+      <ScriptImport script={script} scriptName="changeguard-schema.sql" output="schema.json" needs="PostgreSQL 12 ve üstü" read={readSchema}
+        explanation={(
           <p>
             Yalnızca tablo, view, kolon ve foreign key adlarını okur. Verilerine dokunmaz ve veritabanı şifren ChangeGuard'a gelmez.
           </p>
-          <p>
-            <a className="button" download={ScriptName} href={`data:text/plain;charset=utf-8,${encodeURIComponent(script)}`}>
-              <Icon name="file" /> Betiği indir
-            </a>
-          </p>
-          <Copyable name="İndirdiğin klasörde çalıştır (PostgreSQL 12 ve üstü)" value={Command} />
-          <details>
-            <summary>Betiğin içinde ne var?</summary>
-            <pre className="script">{script}</pre>
-          </details>
-        </section>
-      )}
-      <section className="panel" aria-label="Dosyayı seç">
-        <h2>{!file && <span className="step">2</span>} {file ? 'Başka bir dosya seç' : 'Çıkan dosyayı seç'}</h2>
-        <label className={file ? 'drop small' : 'drop'}>
-          <Icon name="file" />
-          <span><strong>schema.json</strong> dosyasını buraya bırak veya seçmek için tıkla</span>
-          <input type="file" accept=".json,application/json" aria-label="Dosya" onChange={(event) => {
-            choose(event.target.files?.[0])
-            // The same file can be chosen again after it was changed.
-            event.target.value = ''
-          }} />
-        </label>
-        {error && <ErrorMessage message={error} />}
-      </section>
-      {file && <Review key={reading} file={file} />}
+        )}>
+        {(file) => <Review file={file} />}
+      </ScriptImport>
     </>
   )
 }
@@ -306,8 +263,11 @@ function Result({ result, database }: { result: SchemaImport; database: string }
           {result.created.length} tablo ve view eklendi, {result.changed.length} tanesi güncellendi,{' '}
           {result.addedDependencies} bağlantı kuruldu{result.removedDependencies > 0 && `, ${result.removedDependencies} bağlantı kaldırıldı`}.
         </p>
-        <p className="muted">Bu tabloları hangi servislerin kullandığı veritabanının yapısında yazmaz. Onu servis sayfalarından veya CI ile eklersin.</p>
-        <Link to={`/catalog?search=${encodeURIComponent(`${database}.`)}`} className="button primary">Tabloları gör</Link>
+        <p>Bu tabloları hangi servislerin kullandığı veritabanının yapısında yazmaz. Sırada onu çalışan sorgulardan öğrenmek var.</p>
+        <p className="actions">
+          <Link to="/catalog/import/queries" className="button primary">Servislerin sorgularına geç</Link>
+          <Link to={`/catalog?search=${encodeURIComponent(`${database}.`)}`} className="button">Tabloları gör</Link>
+        </p>
       </section>
       <Missing plan={result} />
     </>

@@ -5,14 +5,22 @@ import { assetTypeName } from '../labels'
 import { ErrorMessage } from './ErrorMessage'
 
 /** Shows everything that was found except the asset with the id in "without". */
-type Props = { chosen: AssetReference[]; without?: string; busy: boolean; onAdd: (asset: Asset) => void }
+type Props = {
+  chosen: AssetReference[]
+  without?: string
+  /** Leaves out what cannot be chosen here. */
+  accept?: (asset: Asset) => boolean
+  busy: boolean
+  onAdd: (asset: Asset) => void
+}
 
-export function AssetPicker({ chosen, without, busy, onAdd }: Props) {
+export function AssetPicker({ chosen, without, accept = () => true, busy, onAdd }: Props) {
   const [text, setText] = useState('')
   const search = useDebounced(text.trim())
   const { data, error, reload } = useLoad<Page<Asset>>(
-    search && `/api/assets?${new URLSearchParams({ pageSize: '10', search })}`)
+    search && `/api/assets?${new URLSearchParams({ pageSize: '20', search })}`)
 
+  const found = data?.items.filter((asset) => asset.id !== without && accept(asset)) ?? []
   return (
     <div className="picker">
       <label>
@@ -21,10 +29,10 @@ export function AssetPicker({ chosen, without, busy, onAdd }: Props) {
           placeholder="Adının bir bölümünü yaz" />
       </label>
       {error && <ErrorMessage message={error.message} onRetry={reload} />}
-      {data?.totalCount === 0 && <p>Katalogda böyle bir varlık yok.</p>}
-      {data && data.totalCount > 0 && (
+      {data && found.length === 0 && data.totalCount <= data.items.length && <p>Katalogda böyle bir varlık yok.</p>}
+      {found.length > 0 && (
         <ul className="assets">
-          {data.items.filter((asset) => asset.id !== without).map((asset) => (
+          {found.map((asset) => (
             <li key={asset.id}>
               <span><strong>{asset.name}</strong> {assetTypeName(asset.type)}, {asset.ownerTeam}</span>
               {chosen.some((other) => other.id === asset.id)

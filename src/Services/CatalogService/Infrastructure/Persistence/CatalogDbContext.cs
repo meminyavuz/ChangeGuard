@@ -8,6 +8,9 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
 {
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<AssetColumn> AssetColumns => Set<AssetColumn>();
+    public DbSet<DatabaseUser> DatabaseUsers => Set<DatabaseUser>();
+    public DbSet<ObservedColumn> ObservedColumns => Set<ObservedColumn>();
+    public DbSet<QueryStatistics> QueryStatistics => Set<QueryStatistics>();
     public DbSet<AssetDependency> AssetDependencies => Set<AssetDependency>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -33,6 +36,29 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
             column.HasOne<Asset>().WithMany().HasForeignKey(c => c.AssetId).OnDelete(DeleteBehavior.Cascade);
             column.Property(c => c.Name).HasMaxLength(AssetColumn.NameMaxLength);
             column.Property(c => c.DataType).HasMaxLength(AssetColumn.DataTypeMaxLength);
+        });
+
+        builder.Entity<DatabaseUser>(user =>
+        {
+            user.HasKey(u => new { u.Database, u.Name });
+            user.Property(u => u.Database).HasMaxLength(63);
+            user.Property(u => u.Name).HasMaxLength(63);
+            // Without its service nobody knows anymore what the user is.
+            user.HasOne<Asset>().WithMany().HasForeignKey(u => u.AssetId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ObservedColumn>(column =>
+        {
+            column.HasKey(c => new { c.AssetId, c.DependsOnId, c.Name });
+            column.HasOne<AssetDependency>().WithMany()
+                .HasForeignKey(c => new { c.AssetId, c.DependsOnId }).OnDelete(DeleteBehavior.Cascade);
+            column.Property(c => c.Name).HasMaxLength(AssetColumn.NameMaxLength);
+        });
+
+        builder.Entity<QueryStatistics>(statistics =>
+        {
+            statistics.HasKey(s => s.Database);
+            statistics.Property(s => s.Database).HasMaxLength(63);
         });
 
         builder.Entity<AssetDependency>(dependency =>

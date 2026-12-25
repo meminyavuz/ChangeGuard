@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { AssetColumns } from '../api'
 import { useLoad } from '../hooks'
+import { formatAge, formatShortDay } from '../labels'
 import { ErrorMessage } from './ErrorMessage'
 
 const Few = 12
@@ -29,7 +30,7 @@ export function ColumnsPanel({ url }: { url: string }) {
         <>
           {data.unknownUsers.length > 0 && (
             <p className="notice">
-              Bunların hangi kolonları kullandığı bilinmiyor, yani her kolonu kullanıyor olabilirler:{' '}
+              Bunların kullandığı kolonların tamamı bilinmiyor, yani her kolonu kullanıyor olabilirler:{' '}
               {data.unknownUsers.map((user, index) => (
                 <span key={user.id}>{index > 0 && ', '}<Link to={`/catalog/${user.id}`}>{user.name}</Link></span>
               ))}.
@@ -40,7 +41,12 @@ export function ColumnsPanel({ url }: { url: string }) {
               <li key={column.name}>
                 <span className="column-name">{column.name} <small className="muted">{column.dataType}</small></span>
                 <span className="users">
-                  {column.usedBy.map((user) => <Link key={user.id} to={`/catalog/${user.id}`}>{user.name}</Link>)}
+                  {column.usedBy.map((user) => (
+                    <span key={user.id}>
+                      <Link to={`/catalog/${user.id}`}>{user.name}</Link>
+                      {user.lastSeenAt && <small className="muted" title="Sorgularda son görülme"> {formatAge(user.lastSeenAt)}</small>}
+                    </span>
+                  ))}
                   {column.usedBy.length === 0 && <small className="muted">{data.unknownUsers.length > 0 ? 'Belirsiz' : 'Bilinen kullanan yok'}</small>}
                 </span>
               </li>
@@ -49,7 +55,9 @@ export function ColumnsPanel({ url }: { url: string }) {
           {found.length === 0 && <p className="muted">Bu adda kolon yok.</p>}
           {found.length > shown.length && <button type="button" onClick={() => setAll(true)}>{found.length - shown.length} kolon daha</button>}
           <p className="muted">
-            Kullananlar şimdilik foreign key ve view'lardan bulunuyor. Servislerin sorguları burada görünmez, bu yüzden “bilinen kullanan yok” silinebilir demek değildir.
+            {data.queriesUntil
+              ? <>Servislerin sorguları {data.queriesSince && `${formatShortDay(data.queriesSince)} – `}{formatShortDay(data.queriesUntil)} kaydından alındı. O sürede çalışmayan işler görünmez, bu yüzden “bilinen kullanan yok” kesin silinebilir demek değildir.</>
+              : <>Kullananlar yalnızca foreign key ve view'lardan biliniyor, servislerin sorguları henüz alınmadı. Bu yüzden “bilinen kullanan yok” silinebilir demek değildir.</>}
           </p>
         </>
       )}

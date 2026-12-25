@@ -63,10 +63,44 @@ export type Asset = AssetReference & {
 
 /** The columns of a table or view, with everything that is known to use each of them. */
 export type AssetColumns = {
-  columns: { name: string; dataType: string; usedBy: { id: string; name: string }[] }[]
+  columns: { name: string; dataType: string; usedBy: ColumnUser[] }[]
   /** They use the table, but nobody knows which columns. */
   unknownUsers: { id: string; name: string }[]
+  /** The period of the newest query statistics. Null when the queries of the database were never read. */
+  queriesSince?: string | null
+  queriesUntil?: string | null
 }
+
+/** Without a date the structure of the database says that it uses the column, otherwise a query did. */
+export type ColumnUser = { id: string; name: string; lastSeenAt?: string | null }
+
+/** Which database user uses what, as postgres-queries.sql writes it. */
+export type QueryFile = {
+  database: string
+  since: string | null
+  takenAt: string
+  /** How often rare queries were thrown away. */
+  evictions: number
+  /** Queries that the user who ran the script was not allowed to see. */
+  hiddenQueries: number
+  usages: { user: string; schema: string; name: string; columns: string[]; unknown: boolean }[]
+}
+
+export type ObservedUser = {
+  name: string
+  isDecided: boolean
+  /** Null when it was decided that this is not a service. */
+  service: { id: string; name: string } | null
+  suggestion: { id: string; name: string } | null
+  tables: { assetId: string; name: string; columns: string[]; unknown: boolean }[]
+}
+
+export type UsagePreview = { databases: string[]; users: ObservedUser[]; missingTables: string[] }
+
+/** Without an asset and a new service the user is not a service. */
+export type UserDecision = { name: string; assetId?: string; newService?: { name: string; ownerTeam: string } }
+
+export type UsageImport = { addedDependencies: number; addedColumns: number; services: { id: string; name: string }[] }
 
 export type ImportedRelation = {
   schema: string

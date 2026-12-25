@@ -21,12 +21,20 @@ public record AssetListItem(
     Guid Id, string Name, AssetType Type, string OwnerTeam, Guid? ManagedByClientId, int DependentCount);
 
 /// <param name="UsedBy">Everything that is known to use this column.</param>
-public record ColumnResponse(string Name, string DataType, IReadOnlyList<AssetName> UsedBy);
+public record ColumnResponse(string Name, string DataType, IReadOnlyList<ColumnUser> UsedBy);
+
+/// <param name="LastSeenAt">When its queries were last seen to use it. Null when the structure of the database says so.</param>
+public record ColumnUser(Guid Id, string Name, DateTimeOffset? LastSeenAt);
 
 public record AssetName(Guid Id, string Name);
 
-/// <param name="UnknownUsers">They use the asset, but nobody knows which columns.</param>
-public record AssetColumnsResponse(IReadOnlyList<ColumnResponse> Columns, IReadOnlyList<AssetName> UnknownUsers);
+/// <param name="UnknownUsers">They use the asset, but nobody knows all the columns.</param>
+/// <param name="QueriesUntil">When the queries of the database were last read, or null when they never were.</param>
+public record AssetColumnsResponse(
+    IReadOnlyList<ColumnResponse> Columns,
+    IReadOnlyList<AssetName> UnknownUsers,
+    DateTimeOffset? QueriesSince,
+    DateTimeOffset? QueriesUntil);
 
 public record TeamResponse(string Name, int AssetCount);
 
@@ -104,11 +112,15 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     [HttpGet("{id:guid}/columns")]
     public async Task<ActionResult<AssetColumnsResponse>> Columns(Guid id)
     {
-        if (!await db.Assets.AnyAsync(a => a.Id == id))
+        var table = await db.Assets.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id);
+        if (table is null)
         {
             return NotFound();
         }
 
+        var statistics = await db.QueryStatistics.AsNoTracking().SingleOrDefaultAsync(s => s.Database == table.ImportedFrom);
+        var observed = (await db.ObservedColumns.AsNoTracking().Where(c => c.DependsOnId == id).ToListAsync())
+            .ToLookup(c => c.AssetId);
         var columns = await db.AssetColumns.AsNoTracking()
             .Where(c => c.AssetId == id)
             .OrderBy(c => c.Position).ThenBy(c => c.Name)
@@ -120,10 +132,22 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
             orderby asset.NormalizedName, asset.Id
             select new { Asset = new AssetName(asset.Id, asset.Name), dependency.Columns }).ToListAsync();
 
+        IEnumerable<ColumnUser> UsersOf(string column) =>
+            from user in users
+            let seen = observed[user.Asset.Id].FirstOrDefault(c => c.Name == column)
+            let isKnown = user.Columns?.Contains(column) == true
+            where isKnown || seen is not null
+            select new ColumnUser(user.Asset.Id, user.Asset.Name, isKnown ? null : seen!.LastSeenAt);
+
         return new AssetColumnsResponse(
-            [.. columns.Select(c => new ColumnResponse(
-                c.Name, c.DataType, [.. users.Where(u => u.Columns?.Contains(c.Name) == true).Select(u => u.Asset)]))],
-            [.. users.Where(u => u.Columns is null).Select(u => u.Asset)]);
+            [.. columns.Select(c => new ColumnResponse(c.Name, c.DataType, [.. UsersOf(c.Name)]))],
+            // Without columns from the structure or from queries, or with a query such as "SELECT *".
+            [.. users
+                .Where(u => u.Columns is null && !observed[u.Asset.Id].Any()
+                    || observed[u.Asset.Id].Any(c => c.Name == ObservedColumn.Unknown))
+                .Select(u => u.Asset)],
+            statistics?.Since,
+            statistics?.TakenAt);
     }
 
     /// <summary>Finds every asset that directly uses at least one of the given assets.</summary>

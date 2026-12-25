@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <None Include="..\..\src\Web\src\postgres-schema.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Web\src\postgres-queries.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

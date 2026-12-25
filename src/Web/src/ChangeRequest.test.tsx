@@ -79,7 +79,7 @@ test('owner searches an asset and adds it to the draft', async () => {
   let assets: object[] = []
   const changes = serve({
     [`GET ${Url}`]: () => json(request({ assets })),
-    'GET /api/assets?pageSize=10&search=cust%26': () => json({ items: [{ ...customers, ownerTeam: 'Sales' }], totalCount: 1 }),
+    'GET /api/assets?pageSize=20&search=cust%26': () => json({ items: [{ ...customers, ownerTeam: 'Sales' }], totalCount: 1 }),
     [`PUT ${Url}/assets/a1`]: () => { assets = [customers]; return noContent() },
     [`GET ${Url}/impact`]: () => json(impact),
   })

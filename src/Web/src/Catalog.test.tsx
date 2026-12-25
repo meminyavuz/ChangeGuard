@@ -165,7 +165,7 @@ test('admin connects and disconnects assets in both directions', async () => {
   let usedBy: object[] = []
   const changes = serve({
     ...assetPage(table, () => uses, () => usedBy),
-    'GET /api/assets?pageSize=10&search=stok': pageOf([table, service]),
+    'GET /api/assets?pageSize=20&search=stok': pageOf([table, service]),
     'DELETE /api/assets/t/dependencies/d': () => { uses = []; return noContent() },
     'PUT /api/assets/s/dependencies/t': () => { usedBy = [service]; return noContent() },
   })

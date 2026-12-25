@@ -19,6 +19,8 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
     [InlineData("POST", "/api/assets/dependents/search", "catalog")]
     [InlineData("POST", "/api/schema-imports", "catalog")]
     [InlineData("POST", "/api/schema-imports/preview", "catalog")]
+    [InlineData("POST", "/api/usage-imports", "catalog")]
+    [InlineData("POST", "/api/usage-imports/preview", "catalog")]
     [InlineData("GET", "/api/change-requests?page=2&pageSize=5", "change-requests")]
     [InlineData("DELETE", $"/api/change-requests/{Id}/assets/{Id}", "change-requests")]
     [InlineData("POST", $"/api/change-requests/{Id}/submit", "change-requests")]

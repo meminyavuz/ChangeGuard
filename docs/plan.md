@@ -171,6 +171,6 @@ Amaç, "bu tablo etkileniyor" yerine "bu kolonu şunlar kullanıyor" diyebilmek 
 Adımlar (her birinin tasarımı ayrıca onaylanır):
 
 - 53: Tabloları, view'ları, kolonları ve foreign key'leri PostgreSQL'den alma
-- 54: Servislerin kullandığı kolonlar: çalışan sorgulardan veya CSV'den
+- 54: Servislerin kullandığı kolonları çalışan sorgulardan alma. CSV ile yükleme ayrı, küçük bir adım
 - 55: Talepte kolon değişikliği (silme, ad veya tür değiştirme) ve etkisi
 - 56: Nedenleriyle birlikte risk puanı
