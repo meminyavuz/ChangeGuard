@@ -1,10 +1,13 @@
 export class ApiError extends Error {
   /** 0 when the server could not be reached. */
   readonly status: number
+  /** What the server refused, for example "PasswordTooShort". Empty when it did not say. */
+  readonly fields: string[]
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, fields: string[] = []) {
     super(message)
     this.status = status
+    this.fields = fields
   }
 }
 
@@ -43,7 +46,10 @@ export async function send<T>(path: string, { method, body, token, signal }: Req
     throw new ApiError(0, 'Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.')
   }
 
-  if (!response.ok) throw new ApiError(response.status, describe(response.status))
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null)
+    throw new ApiError(response.status, describe(response.status), Object.keys(problem?.errors ?? {}))
+  }
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 

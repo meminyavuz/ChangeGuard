@@ -80,6 +80,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - İstek sınırı gateway'de: kayıt ve giriş IP başına dakikada 20 (`RateLimits:SignInsPerMinute`, şifre sıfırlama ve makine token'ı dahil), hepsi kullanıcı veya IP başına 300 (`RateLimits:RequestsPerMinute`). IPv6'da /64 ağı tek adres sayılır.
 - Web arayüzü: `src/Web` (React, TypeScript, Vite), metinleri Türkçe. Dockerfile derleyip gateway'in `wwwroot` klasörüne koyar, adres http://localhost:5250. `dotnet run` ile açılan gateway arayüzü sunmaz; geliştirirken `npm run dev` kullanılır (http://localhost:5173, `/api` isteklerini 5250'ye iletir). Gateway'de başka hiçbir şeyin cevaplamadığı adres arayüzü açar, `/api` ve `/.well-known` hariç. Content Security Policy yalnızca kendi dosyalarımızı çalıştırır; satır içi script ve stil kullanılmaz.
 - Arayüzde oturum: token `sessionStorage` içinde, yalnızca o sekmede durur. Süresi dolunca veya 401 gelince giriş ekranı açılır, adres değişmez. Token içindeki bilgi yalnızca göstermek içindir, yetkiye servisler karar verir. İstekler `useSession().request` ile atılır.
+- Giriş, kayıt (`/register`) ve şifre yenileme (`/forgot-password`) ekranları yalnızca giriş yapmamış kişiye açılır. Son ikisi aynı bileşendir (`EmailCodePage`): önce e-posta, sonra kod ve şifre; başarılıysa giriş kendiliğinden yapılır. Metin her adres için aynıdır, hesabın olup olmadığını belli etmez. Şifre kuralları `PasswordField` içinde yalnızca yardım içindir, son söz Identity servisinindir; kural değişirse ikisi de güncellenir.
 - Arayüz veriyi `useLoad` ile okur, `useAction` ile değiştirir; değişiklikten sonra, başarısız olsa da, sayfa yeniden yüklenir. Hangi düğmenin görüneceği yalnızca kolaylık içindir, kuralları servisler denetler. Onay başladıysa o andaki etki gösterilir. İptal edilen talebin onayı "Onaylandı" diye gösterilmez. Etki hesaplanamazsa hata gösterilir, "etkilenen yok" denmez.
 - npm paketleri sabit sürümle eklenir ve kurulurken kendi programlarını çalıştıramaz (`.npmrc`).
 - Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
@@ -151,8 +152,8 @@ Otomatik katalog tamam: Adım 41 (makine hesapları), Adım 42 (makine izinleri,
 
 Servis başına RabbitMQ kullanıcısı tamam: Adım 45 (ayrı kullanıcılar, kuyrukları kurulum betiğinin oluşturması)..
 
-Web arayüzü başladı: Adım 46 (iskelet, giriş, talep listesi, Docker ve CI) ve Adım 47 (talep oluşturma, etki zinciri, onaylama ve reddetme) tamam. .NET tarafında 429, arayüzde 29 test geçiyor.
+Web arayüzü başladı: Adım 46 (iskelet, giriş, talep listesi, Docker ve CI), Adım 47 (talep oluşturma, etki zinciri, onaylama ve reddetme) ve Adım 48 (kayıt ve şifre yenileme ekranları) tamam. .NET tarafında 429, arayüzde 41 test geçiyor.
 
-**Sıradaki: Adım 48, arayüzde katalog, bildirimler ve ekip takibi.**
+**Sıradaki: Adım 49, arayüzde katalog, bildirimler ve ekip takibi.**
 
 Bir adım tamamlandığında bu bölümü güncelle.

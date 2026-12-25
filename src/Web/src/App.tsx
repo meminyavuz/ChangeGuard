@@ -1,14 +1,23 @@
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
 import { ChangeRequestPage } from './pages/ChangeRequestPage'
 import { ChangeRequestsPage } from './pages/ChangeRequestsPage'
+import { ForgotPasswordPage, RegisterPage } from './pages/EmailCodePage'
 import { NewChangeRequestPage } from './pages/NewChangeRequestPage'
 import { SignInPage } from './pages/SignInPage'
 import { useSession } from './session'
 
 export function App() {
   const { user, signOut } = useSession()
-  // The address stays the same, so the user continues there after signing in.
-  if (!user) return <SignInPage />
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        {/* The address stays the same, so the user continues there after signing in. */}
+        <Route path="*" element={<SignInPage />} />
+      </Routes>
+    )
+  }
 
   return (
     <>
@@ -23,6 +32,8 @@ export function App() {
       <main>
         <Routes>
           <Route path="/" element={<Navigate to="/change-requests" replace />} />
+          <Route path="/register" element={<Navigate to="/" replace />} />
+          <Route path="/forgot-password" element={<Navigate to="/" replace />} />
           <Route path="/change-requests" element={<ChangeRequestsPage />} />
           <Route path="/change-requests/new" element={<NewChangeRequestPage />} />
           <Route path="/change-requests/:id" element={<ChangeRequestPage />} />
