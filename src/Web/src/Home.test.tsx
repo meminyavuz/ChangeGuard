@@ -226,11 +226,13 @@ test('quick search finds requests, assets and pages with the keyboard', async ()
     'GET /api/assets?pageSize=5&search=stok': pageOf([asset('t', 'Stok tablosu')]),
     'GET /api/assets/t': () => json(asset('t', 'Stok tablosu')),
     'GET /api/assets/t/impact': () => json(impact),
+    'GET /api/assets/t/dependencies': () => json([]),
+    'GET /api/assets/t/dependents': () => json([]),
   })
   open('/change-requests/new', user)
 
   await userEvent.keyboard('{Control>}k{/Control}')
-  expect(screen.getAllByRole('option')).toHaveLength(3)
+  expect(screen.getAllByRole('option')).toHaveLength(4)
   await userEvent.type(screen.getByRole('combobox'), 'stok')
   expect(await screen.findByRole('option', { name: /Request 1/ })).toBeTruthy()
   expect(screen.getByRole('option', { name: /Request 1/ }).getAttribute('aria-selected')).toBe('true')

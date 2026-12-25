@@ -32,6 +32,7 @@ export function QuickSearch({ onClose }: { onClose: () => void }) {
     { key: 'home', icon: 'home', title: 'Ana sayfa', detail: 'Etki sorgula, işlerini gör', to: '/' },
     { key: 'new', icon: 'plus', title: 'Yeni talep', detail: 'Değişiklik talebi aç', to: '/change-requests/new' },
     { key: 'requests', icon: 'requests', title: 'Talepler', detail: 'Bütün değişiklik talepleri', to: '/change-requests' },
+    { key: 'catalog', icon: 'asset', title: 'Katalog', detail: 'Bütün varlıklar', to: '/catalog' },
   ]
   if (user!.roles.includes('Approver')) {
     pages.push({ key: 'approvals', icon: 'approvals', title: 'Onayını bekleyenler', detail: 'Kararını bekleyen talepler', to: '/approvals' })
@@ -43,8 +44,8 @@ export function QuickSearch({ onClose }: { onClose: () => void }) {
       to: `/change-requests/${item.id}`,
     })),
     ...(assets.data?.items ?? []).map((asset): Item => ({
-      key: asset.id, icon: 'asset', title: asset.name, detail: `${assetTypeName(asset.type)}, ${asset.ownerTeam}: etkisini gör`,
-      to: `/?asset=${asset.id}`,
+      key: asset.id, icon: 'asset', title: asset.name, detail: `${assetTypeName(asset.type)}, ${asset.ownerTeam}`,
+      to: `/catalog/${asset.id}`,
     })),
   ]
   const current = Math.min(active, items.length - 1)

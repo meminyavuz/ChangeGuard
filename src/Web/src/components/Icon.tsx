@@ -9,9 +9,24 @@ const paths = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   signOut: 'M14 4H6v16h8M10 12h10M17 9l3 3-3 3',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  service: 'M4 5h16v5H4zM4 14h16v5H4zM7.5 7.5h.01M7.5 16.5h.01',
+  database: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+  table: 'M4 5h16v14H4zM4 10h16M10 10v9M4 14.5h16',
+  report: 'M4 20h16M7 16v-5M12 16V5M17 16v-8',
+  queue: 'M4 7h9M4 12h9M4 17h9M16 9l4 3-4 3',
+  externalApi: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M4 12h16M12 4c5 4.5 5 11.5 0 16M12 4c-5 4.5-5 11.5 0 16',
+  application: 'M4 5h16v14H4zM4 9h16M7 7h.01M10 7h.01',
+  file: 'M7 3h7l4 4v14H7zM14 3v4h4',
 }
 
 export type IconName = keyof typeof paths
+
+const assetIcons: Record<string, IconName> = {
+  Service: 'service', Database: 'database', Table: 'table', Report: 'report',
+  Queue: 'queue', ExternalApi: 'externalApi', Application: 'application', File: 'file',
+}
+
+export const AssetIcon = ({ type }: { type: string }) => <Icon name={assetIcons[type] ?? 'asset'} />
 
 /** Only decoration: the text next to it, or the label of the button, says what it means. */
 export function Icon({ name }: { name: IconName }) {

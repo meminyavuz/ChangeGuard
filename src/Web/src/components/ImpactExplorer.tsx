@@ -79,7 +79,7 @@ function Result({ id, onBack }: { id: string; onBack: () => void }) {
   return (
     <>
       <div className="title">
-        <p><strong>{asset.data.name}</strong> <span className="muted">{assetTypeName(asset.data.type)}, {asset.data.ownerTeam}</span></p>
+        <p><Link to={`/catalog/${asset.data.id}`}>{asset.data.name}</Link> <span className="muted">{assetTypeName(asset.data.type)}, {asset.data.ownerTeam}</span></p>
         <div className="actions">
           <button type="button" onClick={onBack}>Başka varlık seç</button>
           <Link to={`/change-requests/new?asset=${asset.data.id}`} className="button primary">Bununla talep aç</Link>

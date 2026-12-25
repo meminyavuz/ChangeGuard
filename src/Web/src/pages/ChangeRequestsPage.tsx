@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { ApprovalSummary, ChangeRequest, Page } from '../api'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Icon } from '../components/Icon'
-import { useApprovals, useDebounced, useLoad } from '../hooks'
+import { Pager } from '../components/Pager'
+import { SearchField } from '../components/SearchField'
+import { useApprovals, useLoad } from '../hooks'
 import { formatDate, requestState, requestStatusNames, riskNames } from '../labels'
 
 const PageSize = 20
@@ -34,7 +35,7 @@ export function ChangeRequestsPage() {
         <Link to="/change-requests/new" className="button primary"><Icon name="plus" /> Yeni talep</Link>
       </div>
       <div className="filters">
-        <SearchField value={search} onSearch={(text) => filter({ search: text }, true)} />
+        <SearchField label="Başlıkta ara" value={search} onSearch={(text) => filter({ search: text }, true)} />
         <div className="choice" role="group" aria-label="Durum">
           {[['', 'Hepsi'], ...statuses].map(([key, name]) => (
             <button key={key} type="button" aria-pressed={status === key} onClick={() => filter({ status: key! })}>{name}</button>
@@ -56,29 +57,6 @@ export function ChangeRequestsPage() {
   )
 }
 
-function SearchField({ value, onSearch }: { value: string; onSearch: (text: string) => void }) {
-  const [text, setText] = useState(value)
-  const settled = useDebounced(text.trim())
-
-  useEffect(() => {
-    if (settled !== value) onSearch(settled)
-    // Only when the user typed something, not when the address changes.
-  }, [settled])
-
-  // The address changed without this field, for example through the menu.
-  useEffect(() => {
-    if (value !== settled) setText(value)
-  }, [value])
-
-  return (
-    <div className="search-line">
-      <Icon name="search" />
-      <input type="search" aria-label="Başlıkta ara" placeholder="Başlıkta ara" maxLength={200} value={text}
-        onChange={(event) => setText(event.target.value)} />
-    </div>
-  )
-}
-
 type ListProps = {
   list: Page<ChangeRequest>
   approvals?: Map<string, ApprovalSummary>
@@ -91,7 +69,6 @@ function List({ list, approvals, filtered, onPage }: ListProps) {
     return <p className="calm">{filtered ? 'Bu filtreye uyan talep yok.' : 'Henüz değişiklik talebi yok.'}</p>
   }
 
-  const lastPage = Math.ceil(list.totalCount / list.pageSize)
   return (
     <>
       <div className="table">
@@ -117,13 +94,7 @@ function List({ list, approvals, filtered, onPage }: ListProps) {
           </tbody>
         </table>
       </div>
-      {lastPage > 1 && (
-        <div className="pages">
-          <button type="button" disabled={list.page <= 1} onClick={() => onPage(list.page - 1)}>Önceki</button>
-          <span>Sayfa {list.page} / {lastPage}</span>
-          <button type="button" disabled={list.page >= lastPage} onClick={() => onPage(list.page + 1)}>Sonraki</button>
-        </div>
-      )}
+      <Pager list={list} onPage={onPage} />
     </>
   )
 }

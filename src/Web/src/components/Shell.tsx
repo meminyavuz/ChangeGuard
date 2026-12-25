@@ -45,6 +45,7 @@ export function Shell({ decisionCount, children }: { decisionCount: number; chil
         <nav aria-label="Ana menü">
           <NavLink to="/" end><Icon name="home" /> Ana sayfa</NavLink>
           <NavLink to="/change-requests"><Icon name="requests" /> Talepler</NavLink>
+          <NavLink to="/catalog"><Icon name="asset" /> Katalog</NavLink>
           {roles.includes('Approver') && (
             <NavLink to="/approvals">
               <Icon name="approvals" /> Onayını bekleyenler

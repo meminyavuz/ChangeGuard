@@ -4,9 +4,10 @@ import { useDebounced, useLoad } from '../hooks'
 import { assetTypeName } from '../labels'
 import { ErrorMessage } from './ErrorMessage'
 
-type Props = { chosen: AssetReference[]; busy: boolean; onAdd: (asset: Asset) => void }
+/** Shows everything that was found except the asset with the id in "without". */
+type Props = { chosen: AssetReference[]; without?: string; busy: boolean; onAdd: (asset: Asset) => void }
 
-export function AssetPicker({ chosen, busy, onAdd }: Props) {
+export function AssetPicker({ chosen, without, busy, onAdd }: Props) {
   const [text, setText] = useState('')
   const search = useDebounced(text.trim())
   const { data, error, reload } = useLoad<Page<Asset>>(
@@ -23,7 +24,7 @@ export function AssetPicker({ chosen, busy, onAdd }: Props) {
       {data?.totalCount === 0 && <p>Katalogda böyle bir varlık yok.</p>}
       {data && data.totalCount > 0 && (
         <ul className="assets">
-          {data.items.map((asset) => (
+          {data.items.filter((asset) => asset.id !== without).map((asset) => (
             <li key={asset.id}>
               <span><strong>{asset.name}</strong> {assetTypeName(asset.type)}, {asset.ownerTeam}</span>
               {chosen.some((other) => other.id === asset.id)

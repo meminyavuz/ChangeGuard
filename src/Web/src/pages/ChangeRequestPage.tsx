@@ -79,7 +79,7 @@ function Details({ changeRequest, url, reload }: { changeRequest: ChangeRequest;
         <ul className="assets">
           {assets.map((asset) => (
             <li key={asset.id}>
-              <span><strong>{asset.name}</strong> {assetTypeName(asset.type)}</span>
+              <span><Link to={`/catalog/${asset.id}`}>{asset.name}</Link> {assetTypeName(asset.type)}</span>
               {isOwner && isDraft && (
                 <button type="button" disabled={busy} aria-label={`Çıkar: ${asset.name}`}
                   onClick={() => run(() => request(`${url}/assets/${asset.id}`, { method: 'DELETE' }))}>Çıkar</button>

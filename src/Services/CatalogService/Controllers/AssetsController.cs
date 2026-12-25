@@ -16,7 +16,13 @@ public record SaveAssetRequest(
 
 public record AssetResponse(Guid Id, string Name, AssetType Type, string OwnerTeam, Guid? ManagedByClientId);
 
-public record AssetPageResponse(IReadOnlyList<AssetResponse> Items, int Page, int PageSize, int TotalCount);
+/// <param name="DependentCount">How many assets use it directly.</param>
+public record AssetListItem(
+    Guid Id, string Name, AssetType Type, string OwnerTeam, Guid? ManagedByClientId, int DependentCount);
+
+public record TeamResponse(string Name, int AssetCount);
+
+public record AssetPageResponse(IReadOnlyList<AssetListItem> Items, int Page, int PageSize, int TotalCount);
 
 public record DependentSearchRequest([Required, MinLength(1), MaxLength(500)] Guid[] AssetIds);
 
@@ -37,6 +43,7 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     public async Task<ActionResult<AssetPageResponse>> List(
         AssetType? type,
         [StringLength(Asset.NameMaxLength)] string? search,
+        [StringLength(Asset.OwnerTeamMaxLength)] string? ownerTeam,
         [Range(1, 1_000_000)] int page = 1,
         [Range(1, 100)] int pageSize = 20)
     {
@@ -47,17 +54,36 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
             query = query.Where(a => a.NormalizedName.Contains(part));
         }
 
+        if (!string.IsNullOrWhiteSpace(ownerTeam))
+        {
+            // PostgreSQL compares both sides, because .NET changes the case of letters such as "İ" differently.
+            // The name is text, so characters with a meaning in SQL patterns lose it.
+            var team = ownerTeam.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+            query = query.Where(a => EF.Functions.ILike(a.OwnerTeam, team, @"\"));
+        }
+
         var totalCount = await query.CountAsync();
         var items = await query
             .OrderBy(a => a.NormalizedName)
             .ThenBy(a => a.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam, a.ManagedByClientId))
+            .Select(a => new AssetListItem(
+                a.Id, a.Name, a.Type, a.OwnerTeam, a.ManagedByClientId,
+                db.AssetDependencies.Count(d => d.DependsOnId == a.Id)))
             .ToListAsync();
 
         return new AssetPageResponse(items, page, pageSize, totalCount);
     }
+
+    /// <summary>The teams are plain text in the assets, and different casing means the same team.</summary>
+    [HttpGet("teams")]
+    public async Task<ActionResult<List<TeamResponse>>> Teams() =>
+        await db.Assets
+            .GroupBy(a => a.OwnerTeam.ToLower())
+            .OrderBy(g => g.Key)
+            .Select(g => new TeamResponse(g.Min(a => a.OwnerTeam)!, g.Count()))
+            .ToListAsync();
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<AssetResponse>> Get(Guid id)

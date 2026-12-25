@@ -1,4 +1,4 @@
-import type { Approval, ChangeRequest } from './api'
+import { ApiError, type Approval, type ChangeRequest } from './api'
 
 export const requestStatusNames = { Draft: 'Taslak', Submitted: 'Gönderildi', Cancelled: 'İptal edildi' }
 
@@ -43,7 +43,14 @@ const assetTypeNames: Record<string, string> = {
   File: 'Dosya',
 }
 
+export const assetTypes = Object.entries(assetTypeNames)
+
 export const assetTypeName = (type: string) => assetTypeNames[type] ?? type
+
+/** Explains why an asset could not be saved. */
+export const assetProblem = (reason: unknown) => reason instanceof ApiError && reason.status === 409
+  ? 'Aynı türde ve adda bir varlık zaten var.'
+  : (reason as Error).message
 
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
 

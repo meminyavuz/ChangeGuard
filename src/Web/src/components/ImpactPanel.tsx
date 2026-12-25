@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { AssetReference, Impact } from '../api'
 import { assetTypeName, riskNames, riskReasons } from '../labels'
 import { ImpactMap, MapLimit } from './ImpactMap'
@@ -50,7 +51,7 @@ function ImpactList({ affected }: { affected: Impact['affectedAssets'] }) {
             <ul aria-label={name}>
               {affected.filter((asset) => asset.level === level).map((asset) => (
                 <li key={asset.id}>
-                  <strong>{asset.name}</strong>
+                  <Link to={`/catalog/${asset.id}`}>{asset.name}</Link>
                   <span className="muted">{assetTypeName(asset.type)}, {asset.ownerTeam}</span>
                 </li>
               ))}

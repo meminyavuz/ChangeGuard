@@ -3,10 +3,13 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Shell } from './components/Shell'
 import { useDecisions } from './hooks'
 import { ApprovalsPage } from './pages/ApprovalsPage'
+import { AssetPage } from './pages/AssetPage'
+import { CatalogPage } from './pages/CatalogPage'
 import { ChangeRequestPage } from './pages/ChangeRequestPage'
 import { ChangeRequestsPage } from './pages/ChangeRequestsPage'
 import { ForgotPasswordPage, RegisterPage } from './pages/EmailCodePage'
 import { HomePage } from './pages/HomePage'
+import { NewAssetPage } from './pages/NewAssetPage'
 import { NewChangeRequestPage } from './pages/NewChangeRequestPage'
 import { SignInPage } from './pages/SignInPage'
 import { useSession } from './session'
@@ -48,6 +51,9 @@ function SignedIn() {
         <Route path="/change-requests" element={<ChangeRequestsPage />} />
         <Route path="/change-requests/new" element={<NewChangeRequestPage />} />
         <Route path="/change-requests/:id" element={<ChangeRequestPage onChange={reload} />} />
+        <Route path="/catalog" element={<CatalogPage />} />
+        <Route path="/catalog/new" element={<NewAssetPage />} />
+        <Route path="/catalog/:id" element={<AssetPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Shell>

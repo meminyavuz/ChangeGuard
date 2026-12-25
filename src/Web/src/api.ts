@@ -55,7 +55,15 @@ export async function send<T>(path: string, { method, body, token, signal }: Req
 
 export type AssetReference = { id: string; name: string; type: string }
 
-export type Asset = AssetReference & { ownerTeam: string }
+export type Asset = AssetReference & {
+  ownerTeam: string
+  /** The pipeline that keeps it up to date. */
+  managedByClientId?: string | null
+}
+
+export type AssetListItem = Asset & { dependentCount: number }
+
+export type Team = { name: string; assetCount: number }
 
 export type ChangeRequest = {
   id: string

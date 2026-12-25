@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { AssetReference, Impact } from '../api'
 import { assetTypeName } from '../labels'
 
@@ -112,7 +113,8 @@ export function ImpactMap({ changed, affected }: { changed: AssetReference[]; af
       </div>
       <p role="status" className="why">
         {active
-          ? <><strong>{active.name} neden etkileniyor?</strong> {names.join(' → ')}</>
+          ? <><strong>{active.name} neden etkileniyor?</strong> <span>{names.join(' → ')}</span>{' '}
+            <Link to={`/catalog/${active.id}`}>Varlığı aç</Link></>
           : <span className="muted">Neden etkilendiğini görmek için bir varlığa bas.</span>}
       </p>
     </div>
