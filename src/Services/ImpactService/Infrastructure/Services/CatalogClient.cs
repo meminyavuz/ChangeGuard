@@ -19,6 +19,12 @@ public record DependentSearchResult(
     IReadOnlyList<Guid> MissingAssetIds,
     IReadOnlyList<AssetColumnName> MissingColumns);
 
+/// <param name="Schema">Null when it is not known. Then the catalog looks in every schema.</param>
+public record TableName(string? Schema, string Name);
+
+/// <param name="Assets">Empty when the catalog does not know the table. Several when the schema is not clear.</param>
+public record FoundTable(string? Schema, string Name, IReadOnlyList<CatalogAsset> Assets);
+
 public class CatalogClient(HttpClient http)
 {
     /// <summary>The largest number of assets the catalog accepts in one search.</summary>
@@ -40,5 +46,16 @@ public class CatalogClient(HttpClient http)
 
         return await http.SendAsUserAsync<DependentSearchResult>(request, accessToken, cancellationToken)
             ?? throw new ServiceUnavailableException("The Catalog Service does not offer the dependent search.");
+    }
+
+    /// <summary>Answers in the order of the question. Only for programs, because users know the assets.</summary>
+    public async Task<IReadOnlyList<FoundTable>> FindTablesAsync(
+        string database, IReadOnlyCollection<TableName> tables, string clientToken, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/assets/tables/search");
+        request.Content = JsonContent.Create(new { database, tables });
+
+        return await http.SendAsUserAsync<FoundTable[]>(request, clientToken, cancellationToken)
+            ?? throw new ServiceUnavailableException("The Catalog Service does not offer the table search.");
     }
 }

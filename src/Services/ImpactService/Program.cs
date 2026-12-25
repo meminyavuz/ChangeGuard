@@ -10,7 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddMonitoring();
 
 builder.Services.AddControllers()
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 builder.AddServiceClient<CatalogClient>("Catalog:BaseUrl");
 builder.AddServiceClient<ChangeRequestClient>("ChangeRequests:BaseUrl");
 builder.Services.AddScoped<ImpactAnalyzer>();

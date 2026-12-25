@@ -34,6 +34,12 @@ public record Impact(
     IReadOnlyList<MissingAsset> MissingAssets,
     IReadOnlyList<MissingColumn> MissingColumns);
 
+/// <param name="Columns">Empty when the table as a whole changes.</param>
+public record TableChange(TableName Table, IReadOnlyList<ColumnChange> Columns);
+
+/// <param name="Tables">What the catalog calls the asked tables. A table without assets makes the risk unknown.</param>
+public record ImpactCheck(IReadOnlyList<FoundTable> Tables, Impact Impact);
+
 public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient catalog, IConfiguration configuration)
 {
     private readonly TimeSpan _timeout = TimeSpan.FromSeconds(configuration.GetValue("Analysis:TimeoutSeconds", 15));
@@ -50,18 +56,29 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
                 return null;
             }
 
-            var columns = changeRequest.Assets
-                .Where(a => a.ColumnChanges.Count > 0)
-                .ToDictionary(a => a.Id, a => a.ColumnChanges.Select(c => c.Name).ToArray());
-            var found = await FindAffectedAsync([.. changeRequest.Assets.Select(a => a.Id)], columns, accessToken, token);
-            return ToImpact(
-                found.Affected,
-                MostDangerous(changeRequest.Assets),
-                [.. changeRequest.Assets
-                    .Where(a => found.MissingIds.Contains(a.Id))
-                    .Select(a => new MissingAsset(a.Id, a.Name, a.Type))],
-                [.. found.MissingColumns.Select(c => new MissingColumn(
-                    c.AssetId, changeRequest.Assets.Single(a => a.Id == c.AssetId).Name, c.Name))]);
+            return await AnalyzeAsync(changeRequest.Assets, false, accessToken, token);
+        }, cancellationToken);
+
+    /// <summary>For programs, which know tables only by their name in the database.</summary>
+    /// <exception cref="ServiceUnavailableException">A complete result could not be produced.</exception>
+    public Task<ImpactCheck> AnalyzeTablesAsync(
+        string database, IReadOnlyList<TableChange> changes, string clientToken, CancellationToken cancellationToken) =>
+        LimitTimeAsync(async token =>
+        {
+            var tables = await catalog.FindTablesAsync(
+                database, [.. changes.Select(c => c.Table)], clientToken, token);
+            // Two changes can mean the same table. Changing it as a whole includes its columns.
+            var assets = changes
+                .Zip(tables, (change, table) => table.Assets.Select(asset => (Asset: asset, change.Columns)))
+                .SelectMany(found => found)
+                .GroupBy(found => found.Asset.Id, (id, found) => (Id: id, Found: found.ToArray()))
+                .Select(g => new ChangeRequestAsset(
+                    g.Id, g.Found[0].Asset.Name, g.Found[0].Asset.Type,
+                    g.Found.Any(f => f.Columns.Count == 0) ? [] : [.. g.Found.SelectMany(f => f.Columns)]))
+                .ToArray();
+
+            return new ImpactCheck(
+                tables, await AnalyzeAsync(assets, tables.Any(t => t.Assets.Count == 0), clientToken, token));
         }, cancellationToken);
 
     /// <summary>Shows what a change of one asset would affect. Returns null when the asset does not exist.</summary>
@@ -70,16 +87,34 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
         LimitTimeAsync(async token =>
         {
             var found = await FindAffectedAsync([assetId], new Dictionary<Guid, string[]>(), accessToken, token);
-            return found.MissingIds.Contains(assetId) ? null : ToImpact(found.Affected, RiskReasonKind.WholeAsset, [], []);
+            return found.MissingIds.Contains(assetId) ? null : ToImpact(found.Affected, RiskReasonKind.WholeAsset, [], [], false);
         }, cancellationToken);
+
+    private async Task<Impact> AnalyzeAsync(
+        IReadOnlyList<ChangeRequestAsset> assets, bool hasUnknownTables, string accessToken, CancellationToken cancellationToken)
+    {
+        var columns = assets
+            .Where(a => a.ColumnChanges.Count > 0)
+            .ToDictionary(a => a.Id, a => a.ColumnChanges.Select(c => c.Name).Distinct().ToArray());
+        var found = await FindAffectedAsync([.. assets.Select(a => a.Id)], columns, accessToken, cancellationToken);
+        return ToImpact(
+            found.Affected,
+            MostDangerous(assets),
+            [.. assets
+                .Where(a => found.MissingIds.Contains(a.Id))
+                .Select(a => new MissingAsset(a.Id, a.Name, a.Type))],
+            [.. found.MissingColumns.Select(c => new MissingColumn(
+                c.AssetId, assets.Single(a => a.Id == c.AssetId).Name, c.Name))],
+            hasUnknownTables);
+    }
 
     private static RiskReasonKind MostDangerous(IReadOnlyList<ChangeRequestAsset> assets) =>
         assets.Any(a => a.ColumnChanges.Count == 0) ? RiskReasonKind.WholeAsset
         : assets.All(a => a.ColumnChanges.All(c => c.Kind == "ChangeType")) ? RiskReasonKind.ColumnTypeChanged
         : RiskReasonKind.ColumnRemoved;
 
-    private async Task<Impact?> LimitTimeAsync(
-        Func<CancellationToken, Task<Impact?>> analyze, CancellationToken cancellationToken)
+    private async Task<T> LimitTimeAsync<T>(
+        Func<CancellationToken, Task<T>> analyze, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_timeout);
@@ -158,12 +193,14 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
         List<AffectedAsset> affected,
         RiskReasonKind change,
         List<MissingAsset> missingAssets,
-        List<MissingColumn> missingColumns)
+        List<MissingColumn> missingColumns,
+        bool hasUnknownTables)
     {
         var teamCount = affected.Select(a => a.OwnerTeam).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var uncertainCount = affected.Count(a => a.ColumnUsages.Any(u => u.Unknown));
         var risk = Risk.Evaluate(
-            affected.Count, teamCount, uncertainCount, change, missingAssets.Count + missingColumns.Count > 0);
+            affected.Count, teamCount, uncertainCount, change,
+            hasUnknownTables || missingAssets.Count + missingColumns.Count > 0);
 
         return new Impact(
             risk.Level,

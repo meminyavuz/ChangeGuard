@@ -10,10 +10,12 @@ namespace ChangeGuard.Authentication;
 
 public static class AuthenticationExtensions
 {
+    private const string UserAudience = "changeguard";
+
     /// <summary>
     /// Accepts tokens issued by the Identity Service and requires the token of a user on every endpoint
     /// that does not explicitly allow anonymous access. The token of a program is only accepted
-    /// on endpoints whose policy is one of <see cref="ClientPermissions"/>.
+    /// on endpoints whose policy comes from <see cref="ClientPermissions"/>.
     /// </summary>
     public static void AddIdentityTokenAuthentication(this WebApplicationBuilder builder)
     {
@@ -37,7 +39,7 @@ public static class AuthenticationExtensions
         }
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options => Configure(options, "changeguard"))
+            .AddJwtBearer(options => Configure(options, UserAudience))
             .AddJwtBearer(ClientPermissions.Scheme, options => Configure(options, "changeguard-clients"));
 
         var authorization = builder.Services.AddAuthorizationBuilder()
@@ -48,5 +50,11 @@ public static class AuthenticationExtensions
                 .AddAuthenticationSchemes(ClientPermissions.Scheme)
                 .RequireClaim("permission", permission));
         }
+
+        authorization.AddPolicy(ClientPermissions.UserOrReadImpact, policy => policy
+            .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, ClientPermissions.Scheme)
+            .RequireAssertion(context =>
+                context.User.HasClaim("aud", UserAudience)
+                || context.User.HasClaim("permission", ClientPermissions.ReadImpact)));
     }
 }

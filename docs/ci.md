@@ -30,6 +30,27 @@ Bir listedir. Her varlık için:
 
 Listeye yazılmayan bir bağlantıyı ChangeGuard bilemez. Kod yeni bir sistemi kullanmaya başlayınca bu dosya da aynı PR'da güncellenmelidir.
 
+## Bir değişikliğin etkisini sormak
+
+`impact:read` izni olan makine, talep açmadan tablo ve kolon adıyla etkiyi sorar. Betik bunu henüz yapmaz, istek doğrudan atılır:
+
+```json
+POST /api/impact-checks
+{
+  "database": "shop",
+  "tables": [
+    { "schema": "public", "name": "Customers", "columns": [{ "name": "Fax", "kind": "Delete" }] }
+  ]
+}
+```
+
+- `database`, tabloların kataloğa alındığı addır ([Tabloları veritabanından almak](import.md)). Adlar büyük/küçük harf dahil veritabanındakiyle aynı olmalıdır.
+- `kind`: `Delete`, `Rename` veya `ChangeType`. `columns` yazılmazsa bütün tablo değişiyor sayılır.
+- `schema` yazılmazsa o adı taşıyan bütün tablolar sayılır.
+- Cevapta `impact` risk, puan, nedenler ve etkilenenlerdir; `tables` ise tabloların katalogdaki karşılığıdır. Karşılığı boş olan tablo katalogda yoktur, bu yüzden risk `Unknown` olur.
+
+Bu izin, etkilenen varlıkların ve ekiplerin adlarını okumaya yeter. Cevabı herkese açık bir yere yazmadan önce bunu düşünün.
+
 ## Betik
 
 | Komut | Ne yapar? | Ne zaman hata verir? |

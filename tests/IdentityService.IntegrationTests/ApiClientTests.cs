@@ -11,7 +11,7 @@ namespace ChangeGuard.IdentityService.IntegrationTests;
 public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFactory>, IAsyncLifetime
 {
     private const string Url = "/api/clients";
-    private static readonly string[] Permissions = ["approvals:read", "catalog:sync"];
+    private static readonly string[] Permissions = ["approvals:read", "catalog:sync", "impact:read"];
     private readonly HttpClient _anonymous = factory.CreateClient();
     private readonly string _adminEmail = $"admin-{Guid.NewGuid():N}@example.com";
     private HttpClient _admin = null!;
@@ -127,7 +127,7 @@ public class ApiClientTests(IdentityApiFactory factory) : IClassFixture<Identity
         Assert.Contains("hidden-ci", list);
         Assert.DoesNotContain("ecret", list);
         Assert.Contains(
-            (await _admin.GetFromJsonAsync<ListedClient[]>(Url))!, c => (c.Id, c.Name, string.Join(",", c.Permissions)) == (client.Id, "hidden-ci", "approvals:read,catalog:sync"));
+            (await _admin.GetFromJsonAsync<ListedClient[]>(Url))!, c => (c.Id, c.Name, string.Join(",", c.Permissions)) == (client.Id, "hidden-ci", "approvals:read,catalog:sync,impact:read"));
 
         var error = await Record.ExceptionAsync(() => factory.Database.ExecuteAsAdminAsync(
             $"""

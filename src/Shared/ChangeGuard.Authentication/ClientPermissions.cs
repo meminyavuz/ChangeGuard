@@ -11,6 +11,13 @@ public static class ClientPermissions
 
     public const string ReadApprovals = "approvals:read";
     public const string SyncCatalog = "catalog:sync";
+    public const string ReadImpact = "impact:read";
 
-    internal static readonly string[] All = [ReadApprovals, SyncCatalog];
+    /// <summary>
+    /// A policy for what the Impact Service asks with the token of its caller: every user, and programs
+    /// with <see cref="ReadImpact"/>.
+    /// </summary>
+    public const string UserOrReadImpact = "user or impact:read";
+
+    internal static readonly string[] All = [ReadApprovals, SyncCatalog, ReadImpact];
 }

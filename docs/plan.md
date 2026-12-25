@@ -187,3 +187,5 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 - 54: Servislerin kullandığı kolonları çalışan sorgulardan alma. CSV ile yükleme ayrı, küçük bir adım
 - 55: Talepte kolon değişikliği (silme, ad veya tür değiştirme) ve etkisi
 - 56: Nedenleriyle birlikte risk puanı
+- 57: Makinelerin tablo ve kolon adıyla etki sorması (`impact:read`)
+- 58: Değişen SQL dosyalarını okuyan betik ve GitHub PR yorumu

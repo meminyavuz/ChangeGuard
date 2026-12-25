@@ -10,6 +10,8 @@ public class FakeServices : HttpMessageHandler
     private record Asset(Guid Id, string Name, string Type, string OwnerTeam);
     private record ColumnFilter(Guid AssetId, string[] Names);
     private record SearchRequest(Guid[] AssetIds, ColumnFilter[] Columns);
+    private record TableName(string? Schema, string Name);
+    private record TableSearchRequest(string Database, TableName[] Tables);
 
     private static readonly DateTimeOffset March = new(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -95,6 +97,15 @@ public class FakeServices : HttpMessageHandler
             return _changeRequests.TryGetValue(id, out var assets)
                 ? Json(new { id, title = "Title", status = "Submitted", assets })
                 : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        if (uri.Host == "catalog.test" && uri.AbsolutePath == "/api/assets/tables/search")
+        {
+            var search = (await request.Content!.ReadFromJsonAsync<TableSearchRequest>(cancellationToken))!;
+            return Json(search.Tables.Select(t => new
+            {
+                t.Schema, t.Name, assets = _assets.Values.Where(a => a.Name == $"{search.Database}.{t.Name}")
+            }));
         }
 
         if (uri.Host == "catalog.test" && uri.AbsolutePath == "/api/assets/dependents/search")

@@ -47,6 +47,7 @@ export const roleNames: Record<string, string> = { Admin: 'Yönetici', Approver:
 
 export const clientPermissions: Record<string, { name: string; detail: string }> = {
   'catalog:sync': { name: 'Kataloğu güncelleme', detail: 'Kendi varlıklarını ve neleri kullandıklarını bildirir.' },
+  'impact:read': { name: 'Etkiyi sorma', detail: 'Tablo ve kolon adıyla neyin etkileneceğini sorar. Etkilenen varlıkların ve ekiplerin adlarını görür.' },
   'approvals:read': { name: 'Onay durumunu okuma', detail: 'Yayından önce talebin onaylanıp onaylanmadığını sorar.' },
 }
 

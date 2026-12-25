@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ChangeGuard.Authentication;
 using ChangeGuard.CatalogService.Domain;
 using ChangeGuard.CatalogService.Infrastructure.Persistence;
 using ChangeGuard.Messaging;
@@ -170,6 +171,7 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
     }
 
     /// <summary>Finds every asset that directly uses, or may use, at least one of the given assets or columns.</summary>
+    [Authorize(Policy = ClientPermissions.UserOrReadImpact)]
     [HttpPost("dependents/search")]
     public async Task<ActionResult<DependentSearchResponse>> SearchDependents(DependentSearchRequest request)
     {
