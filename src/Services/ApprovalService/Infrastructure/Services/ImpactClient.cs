@@ -7,7 +7,8 @@ public class ImpactClient(HttpClient http)
 {
     private record ImpactResponse(
         string Risk, int AffectedAssetCount, int AffectedTeamCount,
-        IReadOnlyList<AffectedAsset> AffectedAssets, IReadOnlyList<MissingAsset> MissingAssets);
+        IReadOnlyList<AffectedAsset> AffectedAssets, IReadOnlyList<MissingAsset> MissingAssets,
+        IReadOnlyList<MissingColumn>? MissingColumns);
 
     /// <summary>Returns null when the change request does not exist or the user cannot see it.</summary>
     public async Task<(RiskLevel Risk, ImpactSnapshot Impact)?> AnalyzeAsync(
@@ -25,6 +26,7 @@ public class ImpactClient(HttpClient http)
             ?? throw new ServiceUnavailableException($"The Impact Service returned the unknown risk '{response.Risk}'.");
 
         return (risk, new ImpactSnapshot(
-            response.AffectedAssetCount, response.AffectedTeamCount, response.AffectedAssets, response.MissingAssets));
+            response.AffectedAssetCount, response.AffectedTeamCount, response.AffectedAssets, response.MissingAssets,
+            response.MissingColumns));
     }
 }

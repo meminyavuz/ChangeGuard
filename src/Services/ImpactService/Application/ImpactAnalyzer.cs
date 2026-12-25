@@ -4,16 +4,32 @@ using ChangeGuard.ServiceClients;
 
 namespace ChangeGuard.ImpactService.Application;
 
+/// <summary>Which changed columns of an asset are used.</summary>
+/// <param name="Unknown">Whether it may use all of them, because nobody knows all the columns that it uses.</param>
+public record ColumnUsage(Guid AssetId, IReadOnlyList<UsedColumn> Columns, bool Unknown);
+
 /// <param name="Uses">The changed and affected assets that it uses directly: the reason why it is affected.</param>
+/// <param name="ColumnUsages">More about the used assets of which only some columns change.</param>
 public record AffectedAsset(
-    Guid Id, string Name, string Type, string OwnerTeam, int Level, IReadOnlyList<Guid> Uses);
+    Guid Id,
+    string Name,
+    string Type,
+    string OwnerTeam,
+    int Level,
+    IReadOnlyCollection<Guid> Uses,
+    IReadOnlyList<ColumnUsage> ColumnUsages);
+
+public record MissingAsset(Guid Id, string Name, string Type);
+
+public record MissingColumn(Guid AssetId, string AssetName, string Name);
 
 public record Impact(
     RiskLevel Risk,
     int AffectedAssetCount,
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
-    IReadOnlyList<ChangeRequestAsset> MissingAssets);
+    IReadOnlyList<MissingAsset> MissingAssets,
+    IReadOnlyList<MissingColumn> MissingColumns);
 
 public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient catalog, IConfiguration configuration)
 {
@@ -31,9 +47,17 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
                 return null;
             }
 
-            var (affected, missingIds) = await FindAffectedAsync(
-                [.. changeRequest.Assets.Select(a => a.Id)], accessToken, token);
-            return ToImpact(affected, [.. changeRequest.Assets.Where(a => missingIds.Contains(a.Id))]);
+            var columns = changeRequest.Assets
+                .Where(a => a.ColumnChanges.Count > 0)
+                .ToDictionary(a => a.Id, a => a.ColumnChanges.Select(c => c.Name).ToArray());
+            var found = await FindAffectedAsync([.. changeRequest.Assets.Select(a => a.Id)], columns, accessToken, token);
+            return ToImpact(
+                found.Affected,
+                [.. changeRequest.Assets
+                    .Where(a => found.MissingIds.Contains(a.Id))
+                    .Select(a => new MissingAsset(a.Id, a.Name, a.Type))],
+                [.. found.MissingColumns.Select(c => new MissingColumn(
+                    c.AssetId, changeRequest.Assets.Single(a => a.Id == c.AssetId).Name, c.Name))]);
         }, cancellationToken);
 
     /// <summary>Shows what a change of one asset would affect. Returns null when the asset does not exist.</summary>
@@ -41,8 +65,8 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
     public Task<Impact?> AnalyzeAssetAsync(Guid assetId, string accessToken, CancellationToken cancellationToken) =>
         LimitTimeAsync(async token =>
         {
-            var (affected, missingIds) = await FindAffectedAsync([assetId], accessToken, token);
-            return missingIds.Contains(assetId) ? null : ToImpact(affected, []);
+            var found = await FindAffectedAsync([assetId], new Dictionary<Guid, string[]>(), accessToken, token);
+            return found.MissingIds.Contains(assetId) ? null : ToImpact(found.Affected, [], []);
         }, cancellationToken);
 
     private async Task<Impact?> LimitTimeAsync(
@@ -61,55 +85,77 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
         }
     }
 
-    private async Task<(List<AffectedAsset> Affected, HashSet<Guid> MissingIds)> FindAffectedAsync(
-        HashSet<Guid> selectedIds, string accessToken, CancellationToken cancellationToken)
+    private record Findings(
+        List<AffectedAsset> Affected, HashSet<Guid> MissingIds, List<AssetColumnName> MissingColumns);
+
+    /// <param name="columns">The changed columns of the selected assets that do not change as a whole.</param>
+    private async Task<Findings> FindAffectedAsync(
+        HashSet<Guid> selectedIds,
+        IReadOnlyDictionary<Guid, string[]> columns,
+        string accessToken,
+        CancellationToken cancellationToken)
     {
-        var missingIds = new HashSet<Guid>();
-        var affected = new List<AffectedAsset>();
-        var uses = new Dictionary<Guid, List<Guid>>();
+        var none = new Dictionary<Guid, string[]>();
+        var findings = new Findings([], [], []);
+        var uses = new Dictionary<Guid, (HashSet<Guid> Assets, List<ColumnUsage> Columns)>();
 
         // Breadth first: each asset is visited once, at its nearest level, so cycles end.
-        var visited = new HashSet<Guid>(selectedIds);
+        // Of some selected assets only the users of a few columns were asked for. When such an asset is
+        // affected by another one, all its users are affected, so then it is visited once more.
+        var visited = new HashSet<Guid>(selectedIds.Where(id => !columns.ContainsKey(id)));
         IReadOnlyList<Guid> current = [.. selectedIds];
         for (var level = 1; current.Count > 0; level++)
         {
             var next = new List<Guid>();
             foreach (var assetIds in current.Chunk(CatalogClient.MaxAssetsPerSearch))
             {
-                var result = await catalog.SearchDependentsAsync(assetIds, accessToken, cancellationToken);
-                missingIds.UnionWith(result.MissingAssetIds);
+                var result = await catalog.SearchDependentsAsync(
+                    assetIds, level == 1 ? columns : none, accessToken, cancellationToken);
+                findings.MissingIds.UnionWith(result.MissingAssetIds);
+                findings.MissingColumns.AddRange(result.MissingColumns);
                 foreach (var usage in result.Usages)
                 {
                     if (!uses.TryGetValue(usage.AssetId, out var used))
                     {
-                        uses[usage.AssetId] = used = [];
+                        uses[usage.AssetId] = used = ([], []);
                     }
 
-                    used.Add(usage.DependsOnId);
+                    used.Assets.Add(usage.DependsOnId);
+                    if (usage.Columns is not null)
+                    {
+                        used.Columns.Add(new ColumnUsage(usage.DependsOnId, usage.Columns, usage.UnknownColumns));
+                    }
                 }
 
                 foreach (var asset in result.Dependents.Where(a => visited.Add(a.Id)))
                 {
-                    affected.Add(new AffectedAsset(asset.Id, asset.Name, asset.Type, asset.OwnerTeam, level, uses[asset.Id]));
                     next.Add(asset.Id);
+                    if (!selectedIds.Contains(asset.Id))
+                    {
+                        var (usedAssets, usedColumns) = uses[asset.Id];
+                        findings.Affected.Add(new AffectedAsset(
+                            asset.Id, asset.Name, asset.Type, asset.OwnerTeam, level, usedAssets, usedColumns));
+                    }
                 }
             }
 
             current = next;
         }
 
-        return (affected, missingIds);
+        return findings;
     }
 
-    private static Impact ToImpact(List<AffectedAsset> affected, List<ChangeRequestAsset> missing)
+    private static Impact ToImpact(
+        List<AffectedAsset> affected, List<MissingAsset> missingAssets, List<MissingColumn> missingColumns)
     {
         var teamCount = affected.Select(a => a.OwnerTeam).Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
         return new Impact(
-            Risk.Evaluate(affected.Count, teamCount, missing.Count > 0),
+            Risk.Evaluate(affected.Count, teamCount, missingAssets.Count + missingColumns.Count > 0),
             affected.Count,
             teamCount,
             [.. affected.OrderBy(a => a.Level).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ThenBy(a => a.Id)],
-            missing);
+            missingAssets,
+            missingColumns);
     }
 }

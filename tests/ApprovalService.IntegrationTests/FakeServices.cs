@@ -54,8 +54,10 @@ public class FakeServices : HttpMessageHandler
         affectedTeamCount = 1,
         affectedAssets = new[]
         {
-            new { id = Guid.NewGuid(), name = "Billing", type = "Service", ownerTeam = "Finance", level = 1, uses = new[] { ChangedAsset } }
+            new { id = Guid.NewGuid(), name = "Billing", type = "Service", ownerTeam = "Finance", level = 1, uses = new[] { ChangedAsset },
+                columnUsages = new[] { new { assetId = ChangedAsset, columns = new[] { new { name = "Fax", lastSeenAt = DateTimeOffset.UnixEpoch } }, unknown = true } } }
         },
+        missingColumns = new[] { new { assetId = ChangedAsset, assetName = "Customers", name = "Telex" } },
         missingAssets = new[] { new { id = Guid.NewGuid(), name = "OldTable", type = "Table" } }
     });
 

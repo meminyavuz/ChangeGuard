@@ -144,6 +144,18 @@ export type AssetListItem = Asset & { dependentCount: number }
 
 export type Team = { name: string; assetCount: number }
 
+/** The name and the data type are the ones from before the change. */
+export type ColumnChange = {
+  name: string
+  dataType: string
+  kind: 'Delete' | 'Rename' | 'ChangeType'
+  /** The new name or the new data type. */
+  newValue: string | null
+}
+
+/** Without column changes the asset as a whole changes. */
+export type ChangedAsset = AssetReference & { columnChanges?: ColumnChange[] }
+
 export type ChangeRequest = {
   id: string
   title: string
@@ -155,7 +167,7 @@ export type ChangeRequest = {
   updatedAt: string
   submittedAt: string | null
   cancelledAt: string | null
-  assets: AssetReference[]
+  assets: ChangedAsset[]
 }
 
 export type UserAccount = { id: string; email: string; roles: string[] }
@@ -200,9 +212,21 @@ export type Impact = {
     level: number
     /** The changed and affected assets that it uses directly. Missing in older approvals. */
     uses?: string[] | null
+    /** More about the used assets of which only some columns change. */
+    columnUsages?: ColumnUsage[] | null
   })[]
   /** Changed assets that were deleted from the catalog. */
   missingAssets: AssetReference[]
+  /** Changed columns that the catalog does not know anymore. */
+  missingColumns?: { assetId: string; assetName: string; name: string }[] | null
+}
+
+export type ColumnUsage = {
+  assetId: string
+  /** Without a date the structure of the database says so, otherwise a query did. */
+  columns: { name: string; lastSeenAt?: string | null }[]
+  /** It may use all of the changed columns, because nobody knows all that it uses. */
+  unknown: boolean
 }
 
 export type ApprovalSummary = {

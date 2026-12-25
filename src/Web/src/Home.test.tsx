@@ -121,7 +121,7 @@ test('impact from before the map existed is only a list', async () => {
   serve({ ...home, 'GET /api/assets/t': () => json(asset('t', 'Stok tablosu')), 'GET /api/assets/t/impact': () => json(old) })
   open('/?asset=t', user)
 
-  expect(await screen.findByText('Doğrudan kullananlar')).toBeTruthy()
+  expect(await screen.findByText('Doğrudan etkilenenler')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Harita' })).toBeNull()
 })
 

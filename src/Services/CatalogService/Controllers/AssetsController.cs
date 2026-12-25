@@ -40,14 +40,34 @@ public record TeamResponse(string Name, int AssetCount);
 
 public record AssetPageResponse(IReadOnlyList<AssetListItem> Items, int Page, int PageSize, int TotalCount);
 
-public record DependentSearchRequest([Required, MinLength(1), MaxLength(500)] Guid[] AssetIds);
+/// <summary>Only these columns of the asset matter.</summary>
+public record ColumnFilter(
+    [Required] Guid? AssetId,
+    [Required, MinLength(1), MaxLength(1600)] string[] Names);
+
+/// <param name="Columns">For assets of which only some columns matter. Of the others every user is returned.</param>
+public record DependentSearchRequest(
+    [Required, MinLength(1), MaxLength(500)] Guid[] AssetIds,
+    [MaxLength(500)] ColumnFilter[]? Columns);
+
+/// <param name="LastSeenAt">When its queries were last seen to use it. Null when the structure of the database says so.</param>
+public record UsedColumn(string Name, DateTimeOffset? LastSeenAt);
 
 /// <summary>One asset uses another one directly.</summary>
-public record AssetUsage(Guid AssetId, Guid DependsOnId);
+/// <param name="Columns">Which of the asked columns it is known to use. Null when no columns were asked for.</param>
+/// <param name="UnknownColumns">Whether it may use the asked columns, because nobody knows all that it uses.</param>
+public record AssetUsage(
+    Guid AssetId, Guid DependsOnId, IReadOnlyList<UsedColumn>? Columns = null, bool UnknownColumns = false);
+
+public record AssetColumnName(Guid AssetId, string Name);
 
 /// <param name="Usages">Which dependent uses which of the given assets.</param>
+/// <param name="MissingColumns">Asked columns that the catalog does not know.</param>
 public record DependentSearchResponse(
-    IReadOnlyList<AssetResponse> Dependents, IReadOnlyList<AssetUsage> Usages, IReadOnlyList<Guid> MissingAssetIds);
+    IReadOnlyList<AssetResponse> Dependents,
+    IReadOnlyList<AssetUsage> Usages,
+    IReadOnlyList<Guid> MissingAssetIds,
+    IReadOnlyList<AssetColumnName> MissingColumns);
 
 [ApiController]
 [Route("api/assets")]
@@ -143,35 +163,84 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
             [.. columns.Select(c => new ColumnResponse(c.Name, c.DataType, [.. UsersOf(c.Name)]))],
             // Without columns from the structure or from queries, or with a query such as "SELECT *".
             [.. users
-                .Where(u => u.Columns is null && !observed[u.Asset.Id].Any()
-                    || observed[u.Asset.Id].Any(c => c.Name == ObservedColumn.Unknown))
+                .Where(u => AssetDependency.HasUnknownColumns(u.Columns, [.. observed[u.Asset.Id]]))
                 .Select(u => u.Asset)],
             statistics?.Since,
             statistics?.TakenAt);
     }
 
-    /// <summary>Finds every asset that directly uses at least one of the given assets.</summary>
+    /// <summary>Finds every asset that directly uses, or may use, at least one of the given assets or columns.</summary>
     [HttpPost("dependents/search")]
     public async Task<ActionResult<DependentSearchResponse>> SearchDependents(DependentSearchRequest request)
     {
+        if (request.Columns?.Any(c => c is null) == true)
+        {
+            return BadRequest();
+        }
+
         var assetIds = request.AssetIds.Distinct().ToArray();
+        var askedColumns = (request.Columns ?? [])
+            .Where(c => assetIds.Contains(c.AssetId!.Value))
+            .GroupBy(c => c.AssetId!.Value)
+            .ToDictionary(g => g.Key, g => g.SelectMany(c => c.Names).ToHashSet());
+        var limitedIds = askedColumns.Keys.ToArray();
 
         var existingIds = await db.Assets
             .Where(a => assetIds.Contains(a.Id))
             .Select(a => a.Id)
             .ToListAsync();
+        var usages = await db.AssetDependencies
+            .Where(d => assetIds.Contains(d.DependsOnId) && !limitedIds.Contains(d.DependsOnId))
+            .Select(d => new AssetUsage(d.AssetId, d.DependsOnId, null, false))
+            .ToListAsync();
+        var missingColumns = new List<AssetColumnName>();
+        if (limitedIds.Length > 0)
+        {
+            usages.AddRange(await FindColumnUsages(askedColumns));
+            var known = (await db.AssetColumns
+                .Where(c => limitedIds.Contains(c.AssetId))
+                .Select(c => new AssetColumnName(c.AssetId, c.Name))
+                .ToListAsync()).ToHashSet();
+            missingColumns = [.. askedColumns
+                .Where(asked => existingIds.Contains(asked.Key))
+                .SelectMany(asked => asked.Value.Order(StringComparer.Ordinal), (asked, name) => new AssetColumnName(asked.Key, name))
+                .Where(column => !known.Contains(column))];
+        }
+
+        var dependentIds = usages.Select(u => u.AssetId).Distinct().ToArray();
         var dependents = await db.Assets
-            .Where(a => db.AssetDependencies.Any(d => d.AssetId == a.Id && assetIds.Contains(d.DependsOnId)))
+            .Where(a => dependentIds.Contains(a.Id))
             .OrderBy(a => a.NormalizedName)
             .ThenBy(a => a.Id)
             .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam, a.ManagedByClientId))
             .ToListAsync();
-        var usages = await db.AssetDependencies
-            .Where(d => assetIds.Contains(d.DependsOnId))
-            .Select(d => new AssetUsage(d.AssetId, d.DependsOnId))
+
+        return new DependentSearchResponse(
+            dependents, usages, assetIds.Except(existingIds).ToList(), missingColumns);
+    }
+
+    /// <summary>Leaves out only who is known to use other columns. Who is not known may use the asked ones.</summary>
+    private async Task<IEnumerable<AssetUsage>> FindColumnUsages(Dictionary<Guid, HashSet<string>> asked)
+    {
+        var tableIds = asked.Keys.ToArray();
+        var observed = (await db.ObservedColumns.AsNoTracking().Where(c => tableIds.Contains(c.DependsOnId)).ToListAsync())
+            .ToLookup(c => (c.AssetId, c.DependsOnId));
+        var dependencies = await db.AssetDependencies.AsNoTracking()
+            .Where(d => tableIds.Contains(d.DependsOnId))
             .ToListAsync();
 
-        return new DependentSearchResponse(dependents, usages, assetIds.Except(existingIds).ToList());
+        return
+            from dependency in dependencies
+            let seen = observed[(dependency.AssetId, dependency.DependsOnId)].ToArray()
+            let columns = (
+                from name in asked[dependency.DependsOnId].Order(StringComparer.Ordinal)
+                let query = seen.FirstOrDefault(c => c.Name == name)
+                let isKnown = dependency.Columns?.Contains(name) == true
+                where isKnown || query is not null
+                select new UsedColumn(name, isKnown ? null : query!.LastSeenAt)).ToArray()
+            let unknown = AssetDependency.HasUnknownColumns(dependency.Columns, seen)
+            where columns.Length > 0 || unknown
+            select new AssetUsage(dependency.AssetId, dependency.DependsOnId, columns, unknown);
     }
 
     [Authorize(Roles = AdminRole)]

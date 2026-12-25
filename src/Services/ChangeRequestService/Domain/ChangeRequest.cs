@@ -64,6 +64,13 @@ public class ChangeRequest
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    public void ChangeColumns(Guid assetId, IReadOnlyList<ColumnChange> changes)
+    {
+        EnsureDraft();
+        _assets.Single(a => a.AssetId == assetId).ColumnChanges = changes;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
     public void RemoveAsset(Guid assetId)
     {
         EnsureDraft();

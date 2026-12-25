@@ -38,7 +38,8 @@ public record ApprovalResponse(
     int AffectedAssetCount,
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
-    IReadOnlyList<MissingAsset> MissingAssets);
+    IReadOnlyList<MissingAsset> MissingAssets,
+    IReadOnlyList<MissingColumn>? MissingColumns);
 
 /// <param name="Status">An <see cref="ApprovalStatus"/>, "NotStarted" or "Cancelled".</param>
 public record ApprovalStatusResponse(string Status);
@@ -290,5 +291,6 @@ public class ApprovalsController(
         [.. a.Decisions
             .OrderBy(d => d.DecidedAt)
             .Select(d => new DecisionResponse(d.ApproverId, d.ApproverEmail, d.Outcome, d.Comment, d.DecidedAt))],
-        a.Impact.AffectedAssetCount, a.Impact.AffectedTeamCount, a.Impact.AffectedAssets, a.Impact.MissingAssets);
+        a.Impact.AffectedAssetCount, a.Impact.AffectedTeamCount, a.Impact.AffectedAssets, a.Impact.MissingAssets,
+        a.Impact.MissingColumns);
 }

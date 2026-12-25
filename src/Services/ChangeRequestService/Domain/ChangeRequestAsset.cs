@@ -7,4 +7,7 @@ public class ChangeRequestAsset(Guid assetId, string name, string type)
     public Guid AssetId { get; private set; } = assetId;
     public string Name { get; private set; } = name;
     public string Type { get; private set; } = type;
+
+    /// <summary>What changes. Empty means that it can be anything, so everything that uses the asset counts.</summary>
+    public IReadOnlyList<ColumnChange> ColumnChanges { get; internal set; } = [];
 }

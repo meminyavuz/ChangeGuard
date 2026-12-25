@@ -12,15 +12,15 @@ public static class Risk
 {
     private const int MediumMaxAssets = 5;
 
-    public static RiskLevel Evaluate(int affectedAssets, int affectedTeams, bool hasMissingAssets)
+    public static RiskLevel Evaluate(int affectedAssets, int affectedTeams, bool hasMissingParts)
     {
         if (affectedAssets > MediumMaxAssets || affectedTeams > 1)
         {
             return RiskLevel.High;
         }
 
-        // Nobody can tell who used an asset that is no longer in the catalog.
-        if (hasMissingAssets)
+        // Nobody can tell who used an asset or a column that is no longer in the catalog.
+        if (hasMissingParts)
         {
             return RiskLevel.Unknown;
         }

@@ -100,11 +100,96 @@ test('impact is shown step by step with its teams', async () => {
 
   expect(await screen.findByText('Yüksek risk')).toBeTruthy()
   expect(screen.getByText(/2 varlık ve 2 ekip etkilenir/)).toBeTruthy()
-  const direct = screen.getByRole('list', { name: 'Doğrudan kullananlar' })
+  const direct = screen.getByRole('list', { name: 'Doğrudan etkilenenler' })
   expect(within(direct).getByText('Billing')).toBeTruthy()
   expect(within(direct).getByText(/Finance/)).toBeTruthy()
   expect(within(direct).queryByText('Shop')).toBeNull()
   expect(within(screen.getByRole('list', { name: '2. adımda etkilenenler' })).getByText('Shop')).toBeTruthy()
+})
+
+const columns = {
+  columns: [
+    { name: 'Email', dataType: 'text', usedBy: [{ id: 'b', name: 'Billing', lastSeenAt: new Date().toISOString() }] },
+    { name: 'Fax', dataType: 'text', usedBy: [] },
+  ],
+  unknownUsers: [], queriesSince: null, queriesUntil: '2026-12-20T10:00:00Z',
+}
+
+test('owner chooses the changed columns and sees who uses them', async () => {
+  let current = request()
+  const changes = serve({
+    [`GET ${Url}`]: () => json(current),
+    [`GET ${Url}/impact`]: () => json('columnChanges' in current.assets[0]! ? { ...impact, risk: 'Low', affectedAssetCount: 0, affectedTeamCount: 0, affectedAssets: [] } : impact),
+    'GET /api/assets/a1/columns': () => json(columns),
+    [`PUT ${Url}/assets/a1/column-changes`]: (body) => {
+      current = request({ assets: [{ ...customers, columnChanges: body.changes.map((c: object) => ({ dataType: 'text', ...c })) }] })
+      return noContent()
+    },
+  })
+  open('/change-requests/42', owner)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Kolonları seç: Customers' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Kolonu seç: Fax' }))
+  await userEvent.click(button('Kolonu seç: Email')!)
+  const email = within(screen.getByRole('listitem', { name: 'Email' }))
+  expect(email.getByText(/Billing \(az önce\)/)).toBeTruthy()
+  await userEvent.click(email.getByRole('button', { name: 'Adını değiştir' }))
+  expect(button('Kolonları kaydet')).toHaveProperty('disabled', true)
+  await userEvent.type(email.getByLabelText('Yeni adı'), 'Email')
+  expect(email.getByText('Eskisiyle aynı.')).toBeTruthy()
+  await userEvent.type(email.getByLabelText('Yeni adı'), 'Address')
+  await userEvent.click(button('Kolonları kaydet')!)
+
+  expect(await screen.findByText('Fax silinecek')).toBeTruthy()
+  expect(screen.getByText('Email → EmailAddress')).toBeTruthy()
+  expect(changes).toEqual([{ call: `PUT ${Url}/assets/a1/column-changes`, body: { changes: [
+    { name: 'Fax', kind: 'Delete', newValue: null }, { name: 'Email', kind: 'Rename', newValue: 'EmailAddress' },
+  ] } }])
+  // The impact is calculated for the new columns.
+  expect(await screen.findByText('Düşük risk')).toBeTruthy()
+})
+
+test('new name of another column is refused, unless that column goes away', async () => {
+  serve({ [`GET ${Url}`]: () => json(request()), [`GET ${Url}/impact`]: () => json(impact), 'GET /api/assets/a1/columns': () => json(columns) })
+  open('/change-requests/42', owner)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Kolonları seç: Customers' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Kolonu seç: Email' }))
+  await userEvent.click(button('Adını değiştir')!)
+  await userEvent.type(screen.getByLabelText('Yeni adı'), 'Fax')
+  expect(screen.getByText('Bu adda başka bir kolon var.')).toBeTruthy()
+  await userEvent.click(button('Kolonu seç: Fax')!)
+
+  expect(screen.queryByText('Bu adda başka bir kolon var.')).toBeNull()
+  expect(button('Kolonları kaydet')).toHaveProperty('disabled', false)
+})
+
+test('impact tells which column is the reason and who is unsure', async () => {
+  const fax = { name: 'Fax', dataType: 'text', kind: 'Delete', newValue: null }
+  const usage = (columns: object[], unknown: boolean) => ({ level: 1, uses: ['a1'], columnUsages: [{ assetId: 'a1', columns, unknown }] })
+  serve({
+    [`GET ${Url}`]: () => json(request({ status: 'Submitted', assets: [{ ...customers, columnChanges: [fax] }] })),
+    [`GET ${Url}/impact`]: () => json({
+      ...impact, missingColumns: [{ assetId: 'a1', assetName: 'Customers', name: 'Telex' }],
+      affectedAssets: [
+        { ...impact.affectedAssets[0], ...usage([{ name: 'Fax', lastSeenAt: new Date().toISOString() }], false) },
+        { ...impact.affectedAssets[1], ...usage([], true) },
+      ],
+    }),
+  })
+  open('/change-requests/42', other)
+
+  const item = (name: string) => within(screen.getByRole('link', { name }).closest('li')!)
+  // On the map the reason is shown for the chosen asset.
+  await userEvent.click(await screen.findByRole('button', { name: /^Billing/ }))
+  expect(screen.getByText(/Billing neden etkileniyor/).closest('p')!.textContent).toMatch(/Customers → Billing.*Fax, az önce/)
+  await userEvent.click(button('Liste')!)
+  expect(item('Billing').getByText(/az önce/)).toBeTruthy()
+  expect(item('Billing').queryByText('Kolonları belirsiz')).toBeNull()
+  expect(item('Shop').getByText('Kolonları belirsiz')).toBeTruthy()
+  expect(screen.getByText(/Telex kolonu artık katalogda yok/)).toBeTruthy()
+  expect(screen.getByText('Fax silinecek')).toBeTruthy()
+  expect(button('Kolonları seç: Customers')).toBeNull()
 })
 
 test('deleted asset makes the unknown risk understandable', async () => {

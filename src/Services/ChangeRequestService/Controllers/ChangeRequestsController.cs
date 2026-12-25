@@ -19,7 +19,16 @@ public record SaveChangeRequestRequest(
     [Required, StringLength(ChangeRequest.TitleMaxLength)] string Title,
     [Required, StringLength(ChangeRequest.ReasonMaxLength)] string Reason);
 
-public record ChangeRequestAssetResponse(Guid Id, string Name, string Type);
+/// <param name="NewValue">The new name or the new data type. Not needed to delete the column.</param>
+public record ColumnChangeRequest(
+    [Required, StringLength(ColumnChange.NameMaxLength)] string Name,
+    [Required] ColumnChangeKind? Kind,
+    [StringLength(ColumnChange.DataTypeMaxLength)] string? NewValue);
+
+/// <param name="Changes">All changed columns. Empty when the asset as a whole changes.</param>
+public record SaveColumnChangesRequest([Required, MaxLength(100)] ColumnChangeRequest[] Changes);
+
+public record ChangeRequestAssetResponse(Guid Id, string Name, string Type, IReadOnlyList<ColumnChange> ColumnChanges);
 
 public record ChangeRequestResponse(
     Guid Id,
@@ -41,7 +50,7 @@ public record ChangeRequestResponse(
             r.Assets
                 .OrderBy(a => a.Name)
                 .ThenBy(a => a.AssetId)
-                .Select(a => new ChangeRequestAssetResponse(a.AssetId, a.Name, a.Type))
+                .Select(a => new ChangeRequestAssetResponse(a.AssetId, a.Name, a.Type, a.ColumnChanges))
                 .ToList());
 }
 
@@ -193,10 +202,7 @@ public class ChangeRequestsController(
         }
         catch (ServiceUnavailableException ex)
         {
-            logger.LogWarning(ex, "Could not look up asset {AssetId} in the Catalog Service.", assetId);
-            return Problem(
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                detail: "The Catalog Service is not available. Try again later.");
+            return CatalogUnavailable(ex, assetId);
         }
 
         if (asset is null)
@@ -216,10 +222,108 @@ public class ChangeRequestsController(
         return alreadyAdded ? NoContent() : ChangedMeanwhile();
     }
 
+    /// <summary>Says which columns of an asset change, so that only their users count as affected.</summary>
+    [HttpPut("{id:guid}/assets/{assetId:guid}/column-changes")]
+    public async Task<IActionResult> ChangeColumns(
+        Guid id, Guid assetId, SaveColumnChangesRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Changes.Any(c => c is null))
+        {
+            return BadRequest();
+        }
+
+        var (changeRequest, error) = await FindOwn(id);
+        if (changeRequest is null)
+        {
+            return error!;
+        }
+
+        if (changeRequest.Status != ChangeRequestStatus.Draft)
+        {
+            return ConflictProblem("Only a draft can be changed or submitted.");
+        }
+
+        if (!changeRequest.HasAsset(assetId))
+        {
+            return NotFound();
+        }
+
+        ColumnChange[] changes = [];
+        if (request.Changes.Length > 0)
+        {
+            CatalogColumns? catalogColumns;
+            try
+            {
+                var accessToken = await HttpContext.GetTokenAsync("access_token");
+                catalogColumns = await catalog.FindColumnsAsync(assetId, accessToken!, cancellationToken);
+            }
+            catch (ServiceUnavailableException ex)
+            {
+                return CatalogUnavailable(ex, assetId);
+            }
+
+            if (catalogColumns is null)
+            {
+                return NotFound();
+            }
+
+            changes = ToColumnChanges(request.Changes, catalogColumns.Columns);
+            if (!ModelState.IsValid)
+            {
+                return ValidationProblem();
+            }
+        }
+
+        changeRequest.ChangeColumns(assetId, changes);
+        return await TrySaveAsync() ? NoContent() : ChangedMeanwhile();
+    }
+
+    /// <summary>Adds an error to the model state for everything that the table could not do.</summary>
+    private ColumnChange[] ToColumnChanges(ColumnChangeRequest[] requested, IReadOnlyList<CatalogColumn> columns)
+    {
+        var types = columns.ToDictionary(c => c.Name, c => c.DataType);
+        var changes = new Dictionary<string, ColumnChange>();
+        foreach (var change in requested)
+        {
+            var newValue = change.Kind == ColumnChangeKind.Delete ? null : change.NewValue?.Trim();
+            var problem = !types.TryGetValue(change.Name, out var dataType) ? "The catalog does not know this column."
+                : changes.ContainsKey(change.Name) ? "The column is listed twice."
+                : change.Kind != ColumnChangeKind.Delete && string.IsNullOrEmpty(newValue) ? "The new value is missing."
+                : change.Kind == ColumnChangeKind.Rename && newValue!.Length > ColumnChange.NameMaxLength ? "The new name is too long."
+                : newValue == (change.Kind == ColumnChangeKind.Rename ? change.Name : dataType) ? "Nothing would change."
+                : null;
+            if (problem is not null)
+            {
+                ModelState.AddModelError(change.Name, problem);
+                continue;
+            }
+
+            changes[change.Name] = new ColumnChange(change.Name, dataType!, change.Kind!.Value, newValue);
+        }
+
+        var names = types.Keys
+            .Where(name => !changes.TryGetValue(name, out var change) || change.Kind == ColumnChangeKind.ChangeType)
+            .ToHashSet();
+        foreach (var rename in changes.Values.Where(c => c.Kind == ColumnChangeKind.Rename && !names.Add(c.NewValue!)))
+        {
+            ModelState.AddModelError(rename.Name, "Another column has the new name.");
+        }
+
+        return [.. changes.Values];
+    }
+
+    private ObjectResult CatalogUnavailable(ServiceUnavailableException ex, Guid assetId)
+    {
+        logger.LogWarning(ex, "Could not look up asset {AssetId} in the Catalog Service.", assetId);
+        return Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            detail: "The Catalog Service is not available. Try again later.");
+    }
+
     private void AddEvent(string type, ChangeRequest changeRequest) =>
         db.AddEvent(type, User.ToEventActor(), new ChangeRequestEvent(
             changeRequest.Id, changeRequest.Title,
-            [.. changeRequest.Assets.Select(a => new EventAsset(a.AssetId, a.Name, a.Type))]));
+            [.. changeRequest.Assets.Select(a => new EventAsset(a.AssetId, a.Name, a.Type, a.ColumnChanges))]));
 
     private async Task<IActionResult> Change(Guid id, Action<ChangeRequest> change)
     {

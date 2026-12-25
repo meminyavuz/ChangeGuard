@@ -214,7 +214,7 @@ public class ImpactTests(ImpactApiFactory factory) : IClassFixture<ImpactApiFact
             await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new { dependents = Array.Empty<object>(), missingAssetIds = Array.Empty<Guid>() })
+                Content = JsonContent.Create(new { dependents = Array.Empty<object>(), missingAssetIds = Array.Empty<Guid>(), missingColumns = Array.Empty<object>() })
             };
         });
 

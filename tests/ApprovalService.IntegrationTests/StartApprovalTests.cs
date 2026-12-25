@@ -9,12 +9,15 @@ public class StartApprovalTests(ApprovalApiFactory factory) : IClassFixture<Appr
     private const string Approver = "approver@example.com";
     private readonly FakeServices _others = factory.Others;
 
-    private record AffectedAsset(string Name, string Type, string OwnerTeam, int Level, Guid[] Uses);
+    private record UsedColumn(string Name, DateTimeOffset? LastSeenAt);
+    private record ColumnUsage(Guid AssetId, UsedColumn[] Columns, bool Unknown);
+    private record MissingColumn(Guid AssetId, string AssetName, string Name);
+    private record AffectedAsset(string Name, string Type, string OwnerTeam, int Level, Guid[] Uses, ColumnUsage[] ColumnUsages);
     private record MissingAsset(string Name, string Type);
     private record ApprovalResponse(
         Guid ChangeRequestId, string Title, string RequesterEmail, string Risk, int RequiredApprovals, string Status,
         string StartedByEmail, DateTimeOffset StartedAt, int AffectedAssetCount, int AffectedTeamCount,
-        AffectedAsset[] AffectedAssets, MissingAsset[] MissingAssets);
+        AffectedAsset[] AffectedAssets, MissingAsset[] MissingAssets, MissingColumn[] MissingColumns);
 
     private static string Url(Guid id) => $"/api/change-requests/{id}/approval";
 
@@ -41,8 +44,12 @@ public class StartApprovalTests(ApprovalApiFactory factory) : IClassFixture<Appr
         Assert.Equal(("High", "Pending", 1, 1),
             (approval.Risk, approval.Status, approval.AffectedAssetCount, approval.AffectedTeamCount));
         var affected = Assert.Single(approval.AffectedAssets);
-        Assert.Equal(new AffectedAsset("Billing", "Service", "Finance", 1, []), affected with { Uses = [] });
+        Assert.Equal(new AffectedAsset("Billing", "Service", "Finance", 1, [], []), affected with { Uses = [], ColumnUsages = [] });
         Assert.Equal([FakeServices.ChangedAsset], affected.Uses);
+        var usage = Assert.Single(affected.ColumnUsages);
+        Assert.Equal((FakeServices.ChangedAsset, true), (usage.AssetId, usage.Unknown));
+        Assert.Equal([new UsedColumn("Fax", DateTimeOffset.UnixEpoch)], usage.Columns);
+        Assert.Equal([new MissingColumn(FakeServices.ChangedAsset, "Customers", "Telex")], approval.MissingColumns);
         Assert.Equal([new MissingAsset("OldTable", "Table")], approval.MissingAssets);
         Assert.InRange(approval.StartedAt, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(1));
     }

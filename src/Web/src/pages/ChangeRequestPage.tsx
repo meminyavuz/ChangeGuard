@@ -3,12 +3,13 @@ import { Link, useLocation, useParams } from 'react-router'
 import type { Approval, ChangeRequest, Impact } from '../api'
 import { ApprovalPanel } from '../components/ApprovalPanel'
 import { AssetPicker } from '../components/AssetPicker'
+import { ChangedAssets } from '../components/ChangedAssets'
 import { ChangeRequestForm } from '../components/ChangeRequestForm'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { ImpactPanel } from '../components/ImpactPanel'
 import { RequestTrack } from '../components/RequestTrack'
 import { useAction, useLoad } from '../hooks'
-import { assetTypeName, formatDate, requestState } from '../labels'
+import { formatDate, requestState } from '../labels'
 import { useSession } from '../session'
 
 /** Calls onChange after every change, because it can also change what waits for the user. */
@@ -45,7 +46,7 @@ function Details({ changeRequest, url, reload }: { changeRequest: ChangeRequest;
 
   // Once there is an approval, its own impact counts: the one that the approvers decide about.
   const needsImpact = assets.length > 0 && (isDraft || (status === 'Submitted' && notStarted))
-  const impact = useLoad<Impact>(needsImpact ? `${url}/impact` : null, assets.map((asset) => asset.id).join())
+  const impact = useLoad<Impact>(needsImpact ? `${url}/impact` : null, JSON.stringify(assets))
 
   const { busy, error, run } = useAction(() => {
     reload()
@@ -76,17 +77,11 @@ function Details({ changeRequest, url, reload }: { changeRequest: ChangeRequest;
       <section className="panel">
         <h2>Değişecek varlıklar</h2>
         {assets.length === 0 && <p>Henüz varlık eklenmedi.</p>}
-        <ul className="assets">
-          {assets.map((asset) => (
-            <li key={asset.id}>
-              <span><Link to={`/catalog/${asset.id}`}>{asset.name}</Link> {assetTypeName(asset.type)}</span>
-              {isOwner && isDraft && (
-                <button type="button" disabled={busy} aria-label={`Çıkar: ${asset.name}`}
-                  onClick={() => run(() => request(`${url}/assets/${asset.id}`, { method: 'DELETE' }))}>Çıkar</button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <ChangedAssets assets={assets} canChange={isOwner && isDraft} busy={busy}
+          onRemove={(asset) => run(() => request(`${url}/assets/${asset}`, { method: 'DELETE' }))}
+          onSaveColumns={(asset, changes) => run(() => request(`${url}/assets/${asset}/column-changes`, {
+            method: 'PUT', body: { changes: changes.map(({ name, kind, newValue }) => ({ name, kind, newValue })) },
+          }))} />
         {isOwner && isDraft && (
           <AssetPicker chosen={assets} busy={busy}
             onAdd={(asset) => run(() => request(`${url}/assets/${asset.id}`, { method: 'PUT' }))} />

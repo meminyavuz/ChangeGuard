@@ -48,6 +48,12 @@ public class AssetDependency
     /// <summary>The queries showed it too, so it must stay when the program does not list it anymore.</summary>
     public void KeepAfterSync() => DeclaredByClient = false;
 
+    /// <summary>Whether it may use more columns than the known ones.</summary>
+    /// <param name="columns">What the structure of the database shows.</param>
+    /// <param name="observed">What the queries showed.</param>
+    public static bool HasUnknownColumns(string[]? columns, IReadOnlyCollection<ObservedColumn> observed) =>
+        columns is null && observed.Count == 0 || observed.Any(c => c.Name == ObservedColumn.Unknown);
+
     /// <returns>Whether anything was different.</returns>
     public bool ChangeColumns(string[]? columns)
     {

@@ -15,18 +15,36 @@ public enum ApprovalStatus
     Rejected
 }
 
+/// <param name="LastSeenAt">When its queries were last seen to use it. Null when the structure of the database says so.</param>
+public record UsedColumn(string Name, DateTimeOffset? LastSeenAt);
+
+/// <summary>Which changed columns of an asset are used.</summary>
+/// <param name="Unknown">Whether it may use all of them, because nobody knows all the columns that it uses.</param>
+public record ColumnUsage(Guid AssetId, IReadOnlyList<UsedColumn> Columns, bool Unknown);
+
 /// <param name="Uses">The changed and affected assets that it uses directly. Null in approvals from before it was saved.</param>
+/// <param name="ColumnUsages">Null in approvals from before column changes existed.</param>
 public record AffectedAsset(
-    Guid Id, string Name, string Type, string OwnerTeam, int Level, IReadOnlyList<Guid>? Uses = null);
+    Guid Id,
+    string Name,
+    string Type,
+    string OwnerTeam,
+    int Level,
+    IReadOnlyList<Guid>? Uses = null,
+    IReadOnlyList<ColumnUsage>? ColumnUsages = null);
 
 public record MissingAsset(Guid Id, string Name, string Type);
 
+public record MissingColumn(Guid AssetId, string AssetName, string Name);
+
 /// <summary>The impact as it was when the approval started. It never changes afterwards.</summary>
+/// <param name="MissingColumns">Null in approvals from before column changes existed.</param>
 public record ImpactSnapshot(
     int AffectedAssetCount,
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
-    IReadOnlyList<MissingAsset> MissingAssets);
+    IReadOnlyList<MissingAsset> MissingAssets,
+    IReadOnlyList<MissingColumn>? MissingColumns = null);
 
 public class Approval
 {

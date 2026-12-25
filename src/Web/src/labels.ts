@@ -1,4 +1,4 @@
-import { ApiError, type Approval, type ChangeRequest, type Notification } from './api'
+import { ApiError, type Approval, type ChangeRequest, type ColumnChange, type Notification } from './api'
 
 export const requestStatusNames = { Draft: 'Taslak', Submitted: 'Gönderildi', Cancelled: 'İptal edildi' }
 
@@ -27,7 +27,7 @@ export const riskReasons = {
   Low: 'Bir onay yeterli.',
   Medium: 'Tek ekipte en fazla 5 varlık etkileniyor, bir onay yeterli.',
   High: 'Birden fazla ekip veya 5 varlıktan fazlası etkileniyor, iki onay gerekir.',
-  Unknown: 'Silinmiş bir varlığın etkisi bilinemediği için iki onay gerekir.',
+  Unknown: 'Katalogda artık olmayan bir varlığın veya kolonun etkisi bilinemediği için iki onay gerekir.',
 }
 
 export const roleNames: Record<string, string> = { Admin: 'Yönetici', Approver: 'Onaylayıcı', User: 'Kullanıcı' }
@@ -52,6 +52,14 @@ const assetTypeNames: Record<string, string> = {
 export const assetTypes = Object.entries(assetTypeNames)
 
 export const assetTypeName = (type: string) => assetTypeNames[type] ?? type
+
+export const changeKinds = { Delete: 'Sil', Rename: 'Adını değiştir', ChangeType: 'Türünü değiştir' }
+
+/** For example "Email → EmailAddress". */
+export function describeChange({ name, dataType, kind, newValue }: ColumnChange) {
+  if (kind === 'Delete') return `${name} silinecek`
+  return kind === 'Rename' ? `${name} → ${newValue}` : `${name}: ${dataType} → ${newValue}`
+}
 
 /** Explains why an asset could not be saved. */
 export const assetProblem = (reason: unknown) => reason instanceof ApiError && reason.status === 409

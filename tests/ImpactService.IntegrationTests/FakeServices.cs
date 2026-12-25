@@ -8,11 +8,16 @@ namespace ChangeGuard.ImpactService.IntegrationTests;
 public class FakeServices : HttpMessageHandler
 {
     private record Asset(Guid Id, string Name, string Type, string OwnerTeam);
-    private record SearchRequest(Guid[] AssetIds);
+    private record ColumnFilter(Guid AssetId, string[] Names);
+    private record SearchRequest(Guid[] AssetIds, ColumnFilter[] Columns);
+
+    private static readonly DateTimeOffset March = new(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
 
     private readonly ConcurrentDictionary<Guid, Asset> _assets = new();
     private readonly ConcurrentDictionary<Guid, ConcurrentBag<Guid>> _dependents = new();
-    private readonly ConcurrentDictionary<Guid, Asset[]> _changeRequests = new();
+    private readonly ConcurrentDictionary<(Guid Asset, Guid Target), string[]> _knownColumns = new();
+    private readonly ConcurrentDictionary<Guid, string[]> _tableColumns = new();
+    private readonly ConcurrentDictionary<Guid, object[]> _changeRequests = new();
     private readonly ConcurrentDictionary<Guid, Func<CancellationToken, Task<HttpResponseMessage>>> _broken = new();
 
     public ConcurrentQueue<HttpRequestMessage> Requests { get; } = new();
@@ -31,10 +36,36 @@ public class FakeServices : HttpMessageHandler
 
     public void AddDependency(Guid asset, Guid target) => _dependents.GetOrAdd(target, _ => []).Add(asset);
 
-    public Guid AddChangeRequest(params Guid[] assetIds)
+    public Guid AddChangeRequest(params Guid[] assetIds) =>
+        AddColumnRequest([.. assetIds.Select(a => (a, Array.Empty<string>()))]);
+
+    public Guid AddColumnRequest(params (Guid Asset, string[] Columns)[] assets)
     {
         var id = Guid.NewGuid();
-        _changeRequests[id] = assetIds.Select(a => _assets[a]).ToArray();
+        _changeRequests[id] = [.. assets.Select(a =>
+        {
+            var asset = _assets[a.Asset];
+            return new
+            {
+                asset.Id, asset.Name, asset.Type,
+                columnChanges = a.Columns.Select(name => new { name, dataType = "text", kind = "Delete" })
+            };
+        })];
+        return id;
+    }
+
+    public Guid AddTable(string name, params string[] columns)
+    {
+        var id = AddAsset(name);
+        _tableColumns[id] = columns;
+        return id;
+    }
+
+    /// <summary>Adds a user of a table that uses only these columns.</summary>
+    public Guid AddColumnUser(string name, Guid table, params string[] columns)
+    {
+        var id = AddAsset(name, uses: table);
+        _knownColumns[(id, table)] = columns;
         return id;
     }
 
@@ -63,7 +94,8 @@ public class FakeServices : HttpMessageHandler
 
         if (uri.Host == "catalog.test" && uri.AbsolutePath == "/api/assets/dependents/search")
         {
-            var ids = (await request.Content!.ReadFromJsonAsync<SearchRequest>(cancellationToken))!.AssetIds;
+            var search = (await request.Content!.ReadFromJsonAsync<SearchRequest>(cancellationToken))!;
+            var ids = search.AssetIds;
             if (ids.Length is 0 or > 500)
             {
                 return new HttpResponseMessage(HttpStatusCode.BadRequest);
@@ -77,19 +109,37 @@ public class FakeServices : HttpMessageHandler
                 }
             }
 
+            var filters = search.Columns.ToDictionary(c => c.AssetId, c => c.Names);
+            var usages = (
+                from target in ids
+                where _dependents.ContainsKey(target)
+                from user in _dependents[target]
+                let names = filters.GetValueOrDefault(target)
+                let known = _knownColumns.GetValueOrDefault((user, target))
+                let used = names is null ? null : (known ?? []).Intersect(names).ToArray()
+                let unknown = names is not null && known is null
+                where used is null || used.Length > 0 || unknown
+                select new
+                {
+                    assetId = user,
+                    dependsOnId = target,
+                    columns = used?.Select(column => new { name = column, lastSeenAt = March }),
+                    unknownColumns = unknown
+                }).ToArray();
+
             return Json(new
             {
-                dependents = ids
-                    .SelectMany(id => _dependents.TryGetValue(id, out var found) ? found.ToArray() : [])
+                dependents = usages
+                    .Select(u => u.assetId)
                     .Distinct()
                     .Where(_assets.ContainsKey)
                     .Select(id => _assets[id])
                     .ToArray(),
-                usages = ids
-                    .SelectMany(id => _dependents.TryGetValue(id, out var found)
-                        ? found.Select(user => new { assetId = user, dependsOnId = id }) : [])
-                    .ToArray(),
-                missingAssetIds = ids.Where(id => !_assets.ContainsKey(id)).ToArray()
+                usages,
+                missingAssetIds = ids.Where(id => !_assets.ContainsKey(id)).ToArray(),
+                missingColumns = filters.SelectMany(f => f.Value
+                    .Except(_tableColumns.GetValueOrDefault(f.Key) ?? [])
+                    .Select(name => new { assetId = f.Key, name }))
             });
         }
 

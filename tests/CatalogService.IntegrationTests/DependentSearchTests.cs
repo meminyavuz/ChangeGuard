@@ -80,6 +80,31 @@ public class DependentSearchTests(CatalogApiFactory factory) : IClassFixture<Cat
     }
 
     [Fact]
+    public async Task Column_filter_does_not_change_the_other_assets_and_is_checked()
+    {
+        var limited = await Create("filter.limited");
+        var whole = await Create("filter.whole");
+        var service = await Create("filter.service", limited, whole);
+
+        var response = await _user.PostAsJsonAsync(Path, new
+        {
+            assetIds = new[] { limited, whole }, columns = new[] { new { assetId = limited, names = new[] { "Fax" } } }
+        });
+        var result = (await response.Content.ReadFromJsonAsync<SearchResponse>())!;
+
+        Assert.Equal([service], result.Dependents.Select(d => d.Id));
+        Assert.Equal(new HashSet<Usage> { new(service, limited), new(service, whole) }, [.. result.Usages]);
+        foreach (var columns in new object[]
+        {
+            new object?[] { null }, new[] { new { assetId = limited, names = Array.Empty<string>() } }, new[] { new { names = new[] { "Fax" } } }
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest,
+                (await _user.PostAsJsonAsync(Path, new { assetIds = new[] { limited }, columns })).StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Missing_token_returns_unauthorized() =>
         Assert.Equal(
             HttpStatusCode.Unauthorized,

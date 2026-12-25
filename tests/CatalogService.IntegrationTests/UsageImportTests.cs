@@ -27,6 +27,10 @@ public class UsageImportTests(CatalogApiFactory factory) : IClassFixture<Catalog
     private record Plan(string[] Databases, User[] Users, string[] MissingTables);
     private record Result(int AddedDependencies, int AddedColumns, AssetName[] Services);
     private record AssetPage(AssetName[] Items);
+    private record UsedColumn(string Name, DateTimeOffset? LastSeenAt);
+    private record AssetUsage(Guid AssetId, Guid DependsOnId, UsedColumn[]? Columns, bool UnknownColumns);
+    private record MissingColumn(Guid AssetId, string Name);
+    private record SearchResult(AssetName[] Dependents, AssetUsage[] Usages, Guid[] MissingAssetIds, MissingColumn[] MissingColumns);
 
     private Guid _customers;
 
@@ -74,6 +78,62 @@ public class UsageImportTests(CatalogApiFactory factory) : IClassFixture<Catalog
     private async Task<ColumnList> Columns() => (await _admin.GetFromJsonAsync<ColumnList>($"/api/assets/{_customers}/columns"))!;
 
     private static ColumnUser[] UsersOf(ColumnList list, string column) => list.Columns.Single(c => c.Name == column).UsedBy;
+
+    private async Task<SearchResult> SearchUsers(params string[] columns)
+    {
+        var response = await _admin.PostAsJsonAsync("/api/assets/dependents/search", new
+        {
+            assetIds = new[] { _customers },
+            columns = new[] { new { assetId = _customers, names = columns } }
+        });
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<SearchResult>())!;
+    }
+
+    [Fact]
+    public async Task Search_for_a_column_leaves_out_who_is_known_to_use_others()
+    {
+        var orders = await CreateService($"Order {_test}");
+        var billing = await CreateService($"Billing {_test}");
+        await Import(
+            [new("orders", "Customers", ["Id", "Email"]), new("billing", "Customers", ["Id"])],
+            [new("orders", orders), new("billing", billing)]);
+
+        var email = await SearchUsers("Email");
+        Assert.Equal([orders], email.Dependents.Select(d => d.Id));
+        var usage = Assert.Single(email.Usages);
+        Assert.Equal([new UsedColumn("Email", March)], usage.Columns!);
+        Assert.False(usage.UnknownColumns);
+        Assert.Empty(email.MissingColumns);
+
+        var fax = await SearchUsers("Fax");
+        Assert.Empty(fax.Dependents);
+        Assert.Empty(fax.Usages);
+        Assert.Empty(fax.MissingColumns);
+    }
+
+    [Fact]
+    public async Task Search_for_a_column_keeps_who_may_use_it()
+    {
+        var orders = await CreateService($"Order {_test}");
+        await Import([new("orders", "Customers", ["Id"], Unknown: true)], [new("orders", orders)]);
+        // Somebody declared that it uses the table, and nothing more is known.
+        var declared = await CreateService($"Report {_test}");
+        (await _admin.PutAsync($"/api/assets/{declared}/dependencies/{_customers}", null)).EnsureSuccessStatusCode();
+
+        var result = await SearchUsers("Fax");
+
+        Assert.Equal(new HashSet<Guid> { orders, declared }, [.. result.Dependents.Select(d => d.Id)]);
+        Assert.All(result.Usages, usage =>
+        {
+            Assert.True(usage.UnknownColumns);
+            Assert.Empty(usage.Columns!);
+        });
+    }
+
+    [Fact]
+    public async Task Search_reports_columns_that_the_catalog_does_not_know() =>
+        Assert.Equal([new MissingColumn(_customers, "fax")], (await SearchUsers("fax", "Email")).MissingColumns);
 
     [Fact]
     public async Task Import_shows_which_service_uses_which_column()

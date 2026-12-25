@@ -165,6 +165,8 @@ Adımlar:
 
 Amaç, "bu tablo etkileniyor" yerine "bu kolonu şunlar kullanıyor" diyebilmek ve bunu elle veri girişi olmadan yapmak.
 
+- **Talep:** Tabloda hangi kolonun silineceği, adının veya türünün değişeceği seçilir. Seçilmezse bütün tablo değişiyor sayılır.
+- **Etki:** Kolonu kullandığı bilinenler ve ne kullandığı bilinmeyenler etkilenir, yalnızca başka kolonları kullananlar listeye girmez. Sonraki adımlar varlık düzeyindedir.
 - **Kanıt:** Bir kolon için üç cevap vardır: kullanılıyor, bilinmiyor, bilinen kullanan yok. Bilinmeyen hiçbir zaman "kullanılmıyor" sayılmaz.
 - **Gizlilik:** Ekip betiği kendi ortamında çalıştırır. ChangeGuard'a yalnızca adlar gelir, veri ve veritabanı şifresi gelmez.
 

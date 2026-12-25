@@ -2,7 +2,10 @@ using ChangeGuard.ServiceClients;
 
 namespace ChangeGuard.ImpactService.Infrastructure.Services;
 
-public record ChangeRequestAsset(Guid Id, string Name, string Type);
+public record ColumnChange(string Name);
+
+/// <param name="ColumnChanges">Empty when the asset as a whole changes.</param>
+public record ChangeRequestAsset(Guid Id, string Name, string Type, IReadOnlyList<ColumnChange> ColumnChanges);
 
 public record ChangeRequest(Guid Id, IReadOnlyList<ChangeRequestAsset> Assets);
 

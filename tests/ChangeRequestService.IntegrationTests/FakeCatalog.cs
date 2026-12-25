@@ -21,6 +21,22 @@ public class FakeCatalog : HttpMessageHandler
         return id;
     }
 
+    public Guid AddTable(string name, params string[] columns)
+    {
+        var id = AddAsset(name);
+        _responses[$"/api/assets/{id}/columns"] = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new
+            {
+                columns = columns.Select(c => new { name = c, dataType = "text", usedBy = Array.Empty<object>() }),
+                unknownUsers = Array.Empty<object>()
+            })
+        });
+        return id;
+    }
+
+    public void BreakColumns(Guid id) => _responses[$"/api/assets/{id}/columns"] = _ => throw new HttpRequestException("Connection refused");
+
     public Guid AddBroken(Func<CancellationToken, Task<HttpResponseMessage>> response)
     {
         var id = Guid.NewGuid();

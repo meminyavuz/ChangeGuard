@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import type { AssetReference, Impact } from '../api'
+import type { ChangedAsset, Impact } from '../api'
 import { assetTypeName, riskNames, riskReasons } from '../labels'
+import { ColumnReasons } from './ColumnReasons'
 import { ImpactMap, MapLimit } from './ImpactMap'
 
-type Props = { impact: Impact; changed: AssetReference[]; title: string }
+type Props = { impact: Impact; changed: ChangedAsset[]; title: string }
 
 export function ImpactPanel({ impact, changed, title }: Props) {
   // On a phone the list is easier to read than a map that has to be moved.
@@ -27,24 +28,29 @@ export function ImpactPanel({ impact, changed, title }: Props) {
       {impact.missingAssets.map((asset) => (
         <p key={asset.id} className="error">{asset.name} artık katalogda yok, onu kimin kullandığı bilinmiyor.</p>
       ))}
+      {impact.missingColumns?.map((column) => (
+        <p key={`${column.assetId} ${column.name}`} className="error">
+          {column.assetName} tablosunun {column.name} kolonu artık katalogda yok, onu kimin kullandığı bilinmiyor.
+        </p>
+      ))}
       {affectedAssetCount === 0
         ? <p>Katalogda etkilenen varlık yok. Kataloğa yazılmamış bağlantılar burada görünmez.</p>
         : <p>{affectedAssetCount} varlık ve {impact.affectedTeamCount} ekip etkilenir.</p>}
       <p className="muted">{riskReasons[impact.risk]}</p>
       {affectedAssetCount > 0 && (canBeMap && asMap
         ? <ImpactMap changed={changed} affected={affectedAssets} />
-        : <ImpactList affected={affectedAssets} />)}
+        : <ImpactList affected={affectedAssets} changed={changed} />)}
     </section>
   )
 }
 
-function ImpactList({ affected }: { affected: Impact['affectedAssets'] }) {
+function ImpactList({ affected, changed }: { affected: Impact['affectedAssets']; changed: ChangedAsset[] }) {
   const levels = [...new Set(affected.map((asset) => asset.level))].sort((a, b) => a - b)
 
   return (
     <ol className="chain">
       {levels.map((level) => {
-        const name = level === 1 ? 'Doğrudan kullananlar' : `${level}. adımda etkilenenler`
+        const name = level === 1 ? 'Doğrudan etkilenenler' : `${level}. adımda etkilenenler`
         return (
           <li key={level}>
             <h3>{name}</h3>
@@ -53,6 +59,7 @@ function ImpactList({ affected }: { affected: Impact['affectedAssets'] }) {
                 <li key={asset.id}>
                   <Link to={`/catalog/${asset.id}`}>{asset.name}</Link>
                   <span className="muted">{assetTypeName(asset.type)}, {asset.ownerTeam}</span>
+                  <ColumnReasons usages={asset.columnUsages} changed={changed} />
                 </li>
               ))}
             </ul>

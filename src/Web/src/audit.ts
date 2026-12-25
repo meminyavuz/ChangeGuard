@@ -1,5 +1,5 @@
-import type { AuditEntry } from './api'
-import { approvalStatusNames, assetTypeName, roleNames } from './labels'
+import type { AuditEntry, ChangedAsset } from './api'
+import { approvalStatusNames, assetTypeName, describeChange, roleNames } from './labels'
 
 type Sentence = { text: string; more?: string; to?: string }
 type Details = Record<string, any>
@@ -46,7 +46,11 @@ const events: Record<string, [name: string, describe: (details: Details) => Sent
       .map((user: Details) => `${user.name}: ${user.assetName ?? 'servis değil'}`).join(', ')}`,
   })],
   'dependency.removed': ['Bağlantı kaldırıldı', (d) => dependency(d, 'kaldırdı')],
-  'change-request.submitted': ['Talep gönderildi', (d) => request(d, 'talebini gönderdi')],
+  'change-request.submitted': ['Talep gönderildi', (d) => ({
+    ...request(d, 'talebini gönderdi'),
+    more: d.assets.map((changed: ChangedAsset) => [changed.name, changed.columnChanges?.map(describeChange).join(', ')]
+      .filter(Boolean).join(': ')).join(' · '),
+  })],
   'change-request.cancelled': ['Talep iptal edildi', (d) => request(d, 'talebini iptal etti')],
   'approval.started': ['Onay başlatıldı', (d) => request(d, 'talebinin onayını başlattı')],
   'approval.decided': ['Karar verildi', (d) => (

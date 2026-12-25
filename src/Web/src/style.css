@@ -395,6 +395,22 @@ fieldset small { display: block; }
 .used { display: grid; gap: 0.3rem; margin: 0.4rem 0 0; padding: 0; list-style: none; font-size: 0.9375rem; overflow-wrap: anywhere; }
 .used .badge { margin-left: 0.5rem; }
 .rows + .save-bar { margin-top: 1rem; }
+.changes > li { display: grid; gap: 0.8rem; padding: 0.7rem 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
+.changes .tags li { display: inline; padding: 0.1rem 0.6rem; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 6px; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); font-size: 0.875rem; }
+.changes .tags .removed { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+.column-form { display: grid; gap: 0.9rem; min-width: 0; padding: 1rem; border-radius: 8px; background: var(--page); }
+.column-form p { margin: 0; }
+.column-form .rows > li { display: block; padding: 0.7rem 0.9rem; }
+.column-choice { display: grid; gap: 0.6rem; }
+.column-choice .chips button:not(.link) { padding: 0.25rem 0.75rem; }
+.error-text { color: var(--danger); font-size: 0.875rem; }
+.reasons { display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem; }
+.why .reasons { display: inline-flex; }
+.reasons > span:not(.muted, .unsure) { font-weight: 600; }
+.reasons .muted { font-weight: 400; }
+.reasons .unsure { color: var(--warning); }
+.panel .node.unsure { border-style: dashed; border-color: var(--warning); }
 
 @media (max-width: 52rem) {
   .import-rows li > input { width: 100%; }
