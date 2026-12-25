@@ -38,6 +38,12 @@ export function QuickSearch({ onClose }: { onClose: () => void }) {
   if (user!.roles.includes('Approver')) {
     pages.push({ key: 'approvals', icon: 'approvals', title: 'Onayını bekleyenler', detail: 'Kararını bekleyen talepler', to: '/approvals' })
   }
+  if (user!.roles.includes('Admin')) {
+    pages.push(
+      { key: 'users', icon: 'users', title: 'Kullanıcılar', detail: 'Rol ver veya geri al', to: '/admin/users' },
+      { key: 'clients', icon: 'machine', title: 'Makine hesapları', detail: 'CI bağlantıları', to: '/admin/clients' },
+      { key: 'audit', icon: 'audit', title: 'Denetim kayıtları', detail: 'Kim, neyi, ne zaman yaptı', to: '/admin/audit' })
+  }
   const items: Item[] = [
     ...pages.filter((page) => lower(page.title).includes(lower(text.trim()))),
     ...(requests.data?.items ?? []).map((item): Item => ({

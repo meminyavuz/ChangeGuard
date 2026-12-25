@@ -313,6 +313,36 @@ kbd { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: 4p
 .mark.ChangeApproved { color: var(--accent); }
 .mark.ChangeRejected { color: var(--danger); }
 
+.side nav small { padding: 0 0.7rem 0.2rem; color: #b5d6cf; }
+.rows { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.rows > li { padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.9rem; }
+.row .grow { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.row div.grow { display: grid; }
+.row .types { margin: 0; }
+.rows .notice { margin: 0.8rem 0 0; }
+.rows .mark { color: var(--accent); }
+.inline input { width: auto; padding: 0.45rem 0.7rem; }
+.panel .filters { margin: 0; }
+fieldset { display: grid; gap: 0.6rem; margin: 0; padding: 0; border: 0; }
+legend { margin-bottom: 0.5rem; padding: 0; }
+fieldset .check { align-items: flex-start; }
+fieldset .check input { flex: none; margin: 0.2rem 0 0; }
+fieldset small { display: block; }
+.secret { border: 2px solid var(--accent); }
+.copyable { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.8rem; align-items: center; }
+.copyable small { grid-column: 1 / -1; color: var(--muted); }
+.copyable code { padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--page); font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.audit { margin: 0; padding: 0; list-style: none; }
+.audit > li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 0 1rem; }
+.audit time { padding-top: 0.05rem; color: var(--muted); font-size: 0.875rem; text-align: right; }
+.audit > li > div { position: relative; display: grid; justify-items: start; padding: 0 0 1.1rem 1.4rem; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.audit > li > div::before { content: ""; position: absolute; left: -6px; top: 0.45rem; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.audit .link { color: var(--text); font-weight: 600; text-align: left; text-decoration: none; }
+.audit .link:hover { text-decoration: underline; }
+.audit summary { color: var(--muted); font-size: 0.8125rem; cursor: pointer; }
+.audit pre { margin: 0.4rem 0 0; padding: 0.7rem; border-radius: 6px; background: var(--surface); font: 0.8125rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+
 @media (max-width: 52rem) {
   .with-side { grid-template-columns: minmax(0, 1fr); }
   .neighbors { grid-template-columns: minmax(0, 1fr); gap: 1rem; }

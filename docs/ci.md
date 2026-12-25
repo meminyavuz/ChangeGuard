@@ -4,7 +4,7 @@ Ekip, sistemlerini ve kullandıklarını kendi reposundaki `changeguard.json` do
 
 ## Kurulum
 
-1. **Makine hesabı:** Admin, `POST /api/clients` ile hesap açar. Gizli anahtar yalnızca bu cevapta görünür.
+1. **Makine hesabı:** Admin, arayüzdeki **Makine hesapları** sayfasından (veya `POST /api/clients` ile) hesap açar. Gizli anahtar yalnızca bu cevapta görünür.
 
    ```json
    { "name": "stok-ci", "permissions": ["catalog:sync", "approvals:read"] }

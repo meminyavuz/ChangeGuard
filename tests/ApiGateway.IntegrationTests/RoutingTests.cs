@@ -10,6 +10,7 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
 
     [Theory]
     [InlineData("GET", "/api/auth/me", "identity")]
+    [InlineData("GET", "/api/users", "identity")]
     [InlineData("PUT", $"/api/users/{Id}/roles/Approver", "identity")]
     [InlineData("GET", "/api/clients", "identity")]
     [InlineData("POST", $"/api/clients/{Id}/secret", "identity")]

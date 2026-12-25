@@ -79,6 +79,22 @@ export type ChangeRequest = {
   assets: AssetReference[]
 }
 
+export type UserAccount = { id: string; email: string; roles: string[] }
+
+/** The account of a program, for example of a pipeline. */
+export type ApiClient = { id: string; name: string; permissions: string[]; createdAt: string }
+
+export type AuditEntry = {
+  id: string
+  type: string
+  /** Null when the system did it by itself. */
+  actorId: string | null
+  actorName: string
+  occurredAt: string
+  /** Different for every type. */
+  details: Record<string, unknown>
+}
+
 export type TeamSubscription = { id: string; team: string }
 
 export type Notification = {

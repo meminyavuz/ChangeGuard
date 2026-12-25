@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { Asset, Impact } from '../api'
 import { AssetForm, type AssetInput } from '../components/AssetForm'
+import { AssetManager } from '../components/AssetManager'
 import { AssetPicker } from '../components/AssetPicker'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { FollowTeam } from '../components/FollowedTeams'
@@ -149,6 +150,7 @@ function Details({ asset, url, reload }: { asset: Asset; url: string; reload: ()
       {impact.error && <ErrorMessage message={`Etki hesaplanamadı. ${impact.error.message}`} onRetry={impact.reload} />}
       {!impact.error && !impact.data && <p role="status">Etki hesaplanıyor…</p>}
       {impact.data && <ImpactPanel impact={impact.data} changed={[asset]} title="Değişirse" />}
+      {isAdmin && <AssetManager asset={asset} reload={reload} />}
     </>
   )
 }

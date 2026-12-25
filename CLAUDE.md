@@ -84,6 +84,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Arayüz veriyi `useLoad` ile okur, `useAction` ile değiştirir; değişiklikten sonra, başarısız olsa da, sayfa yeniden yüklenir. Hangi düğmenin görüneceği yalnızca kolaylık içindir, kuralları servisler denetler. Onay başladıysa o andaki etki gösterilir. İptal edilen talebin onayı "Onaylandı" diye gösterilmez. Etki hesaplanamazsa hata gösterilir, "etkilenen yok" denmez. Aynı şekilde ana sayfada cevap eksikse "beklenen iş yok" denmez.
 - Arayüz iskeleti `Shell` (sol menü, telefonda açılır menü, Ctrl+K ile `QuickSearch`). Etki haritası `ImpactMap` kendi çizimimizdir, grafik paketi yoktur; yalnızca bir önceki adımdan gelen bağlantıları çizer, 60 varlıktan fazlasında ve telefonda liste görünür. Süzgeçler sayfa adresinde durur. Simgeler `Icon` içindedir. Varlık sayfasında (`/catalog/{id}`) `Neighbors` komşuları gösterir; satır yüksekliği hem orada hem `style.css` içindedir.
 - Arayüzde bildirimler `/notifications` sayfasındadır. Menüdeki okunmamış ve onay bekleyen sayıları her sayfa değişiminde ve dakikada bir yenilenir (`useEveryMinute`). Ekip takibi (`FollowedTeams`) hem orada hem varlık sayfasındadır.
+- Yönetim sayfaları `/admin/users`, `/admin/clients` ve `/admin/audit` yalnızca Admin'e görünür. Yönetici rolü, anahtar yenileme ve silme ikinci bir soruyla yapılır. Gizli anahtar yalnızca sayfanın belleğinde durur, kapatılınca kaybolur. Varlığı makineye devretme varlık sayfasındadır (`AssetManager`). Olayların Türkçe cümleleri `audit.ts` içindedir: yeni olay türü oraya da eklenir, eklenmezse ham hâliyle görünür. Yeni makine izni `labels.ts` içindeki `clientPermissions`'a da eklenir.
 - npm paketleri sabit sürümle eklenir ve kurulurken kendi programlarını çalıştıramaz (`.npmrc`).
 - Veritabanı yetkileri: tabloları yönetici (`changeguard`) oluşturur, servis yalnızca kendi veritabanına bağlanan ayrı bir kullanıcıyla (`identity_service` gibi) çalışır ve tablo yapısını değiştiremez. Audit yalnızca ekler ve okur. Yetkiler `database/grant-service.sql` içindedir. Yeni tablo yetkisiz başlar, bu yüzden her migration'dan sonra `scripts/setup-databases.ps1` çalışır; betik servis şifrelerini her seferinde yeniler ve user-secrets'a yazar. Testler (`TestDatabase`) aynı dosyayla aynı kısıtlı yetkileri kullanır.
 - Kapsayıcılar: bütün servisler tek `Dockerfile` ile paketlenir (`SERVICE` argümanı), `apps` profiliyle açılır ve dışarıya yalnızca gateway açıktır. Yalnızca yerel kullanım içindir: servisler birbirine şifresiz bağlandığı için `Development` ortamında çalışır. Bağlantı bilgilerini `scripts/setup-databases.ps1`, Git'e girmeyen `.secrets/` klasörüne yazar; Identity'nin anahtarı user-secrets'tan salt okunur bağlanır. Başlatma komutunda kabuk (`sh`) kullanılmaz, çünkü adında `-` olan ayarları düşürür. Yeni servis eklenince `docker-compose.yml` dosyasına da eklenir.
@@ -107,7 +108,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - E-posta metinleri Türkçedir. E-posta `Smtp` ayarlarıyla MailKit üzerinden gider; geliştirme dışında şifreli bağlantı (STARTTLS) zorunludur. Yerelde Mailpit hepsini yakalar: http://localhost:8025. Gönderilemezse 503 döner, hiçbir şey kaydedilmez.
 - 5 hatalı girişte 5 dakika kilit. Login hatalarının hepsi aynı 401'i döner. Hesap yoksa veya kilitliyse de şifre özeti hesaplanır, cevap süresi hesabı belli etmesin diye.
 - Roller `Admin`, `Approver` ve `User`, migration ile eklenir. Admin otomatik `Approver` olmaz. Yeni kayıt `User` olur. Roller token'a `role` claim'i olarak girer; rol değişikliği yeni token alınınca geçerli olur.
-- Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
+- Kullanıcı listesi: `GET /api/users?search=&role=` (e-postanın bir bölümü), yalnızca Admin. Rol verme ve alma: `PUT` / `DELETE /api/users/{id}/roles/{role}`, yalnızca Admin. Son Admin'in rolü alınamaz (409).
 - İlk Admin: servis açılırken `Identity:AdminEmail` ayarındaki, e-postası doğrulanmış kullanıcıya Admin verilir. Ayar isteğe bağlıdır ve user-secrets içinde tutulur.
 - Gizli ayarlar user-secrets içinde: olay gönderen veya dinleyen her serviste (Impact dışında hepsi) `RabbitMq:Password`; Identity için `ConnectionStrings:IdentityDb` ve `Jwt:PrivateKey`, Catalog için `ConnectionStrings:CatalogDb`, ChangeRequest için `ConnectionStrings:ChangeRequestDb`, Approval için `ConnectionStrings:ApprovalDb`, Notification için `ConnectionStrings:NotificationDb`, Audit için `ConnectionStrings:AuditDb`. Testler `Testing` ortamında çalışır, user-secrets okumaz; kendi veritabanını ve anahtarını üretir.
 - `Microsoft.Bcl.Cryptography` 10.0.16 bilerek doğrudan eklendi: JwtBearer'ın dolaylı getirdiği 10.0.2'de GHSA-jhxf-6qff-p2jg açığı var. Üst paket düzeltilmiş sürümü isteyene kadar kaldırma.
@@ -122,7 +123,7 @@ dotnet ef migrations add <Ad> --project src/Services/CatalogService --output-dir
 - Yerelde servislere gateway'i atlayarak doğrudan da ulaşılabilir. Yayına alırken dışarıya yalnızca gateway açılmalıdır.
 - Gateway, dışarıdan gelen iz kimliğini (`traceparent`) kabul eder: istemci kendi isteğinin izlenmemesini isteyebilir. Denetim kayıtları bundan etkilenmez.
 
-## Durum (24 Aralık 2026)
+## Durum (25 Aralık 2026)
 
 Adım 1-11 tamam, son özellik commit'i `6b4fdfa`: health check, PostgreSQL, Identity tabloları, register, login, `/api/auth/me`, GitHub Actions ile CI, rol tabanlı yetkilendirme (RBAC). 20 entegrasyon testi geçiyor.
 
@@ -154,8 +155,8 @@ Otomatik katalog tamam: Adım 41 (makine hesapları), Adım 42 (makine izinleri,
 
 Servis başına RabbitMQ kullanıcısı tamam: Adım 45 (ayrı kullanıcılar, kuyrukları kurulum betiğinin oluşturması)..
 
-Web arayüzü başladı: Adım 46 (iskelet, giriş, talep listesi, Docker ve CI), Adım 47 (talep oluşturma, etki zinciri, onaylama ve reddetme), Adım 48 (kayıt ve şifre yenileme ekranları), Adım 49 (menü, ana sayfa, etki haritası, hızlı arama, onay bekleyenler, liste süzgeçleri), Adım 50 (katalog, varlık sayfası, Admin için düzenleme) ve Adım 51 (bildirimler, ekip takibi, Türkçe e-postalar) tamam. .NET tarafında 438, arayüzde 72 test geçiyor.
+Web arayüzünün ilk sürümü tamam: Adım 46 (iskelet, giriş, talep listesi, Docker ve CI), Adım 47 (talep oluşturma, etki zinciri, onaylama ve reddetme), Adım 48 (kayıt ve şifre yenileme ekranları), Adım 49 (menü, ana sayfa, etki haritası, hızlı arama, onay bekleyenler, liste süzgeçleri), Adım 50 (katalog, varlık sayfası, Admin için düzenleme), Adım 51 (bildirimler, ekip takibi, Türkçe e-postalar) ve Adım 52 (kullanıcılar ve roller, makine hesapları, varlığı CI'a devretme, denetim kayıtları) tamam. .NET tarafında 441, arayüzde 79 test geçiyor.
 
-**Sıradaki: Adım 52, arayüzde yönetim** (kullanıcılar ve roller, makine hesapları ve varlığı CI'a devretme, denetim kayıtları).
+**Sıradaki:** planlanan bütün ekranlar hazır; yeni adım kullanıcıyla birlikte seçilecek.
 
 Bir adım tamamlandığında bu bölümü güncelle.

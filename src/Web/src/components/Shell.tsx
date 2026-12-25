@@ -57,6 +57,14 @@ export function Shell({ decisionCount, unreadCount, children }: { decisionCount:
             {unreadCount > 0 && <span className="count">{unreadCount}</span>}
           </NavLink>
         </nav>
+        {roles.includes('Admin') && (
+          <nav aria-labelledby="management">
+            <small id="management">Yönetim</small>
+            <NavLink to="/admin/users"><Icon name="users" /> Kullanıcılar</NavLink>
+            <NavLink to="/admin/clients"><Icon name="machine" /> Makine hesapları</NavLink>
+            <NavLink to="/admin/audit"><Icon name="audit" /> Denetim kayıtları</NavLink>
+          </nav>
+        )}
         <Link to="/change-requests/new" className="button bright"><Icon name="plus" /> Yeni talep</Link>
         <div className="person">
           <span className="avatar" aria-hidden="true">{email.charAt(0).toLocaleUpperCase('tr')}</span>

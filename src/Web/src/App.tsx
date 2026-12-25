@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Shell } from './components/Shell'
 import { useDecisions, useEveryMinute, useUnreadCount } from './hooks'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { AssetPage } from './pages/AssetPage'
+import { AuditPage } from './pages/AuditPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { ChangeRequestPage } from './pages/ChangeRequestPage'
 import { ChangeRequestsPage } from './pages/ChangeRequestsPage'
+import { ClientsPage } from './pages/ClientsPage'
 import { ForgotPasswordPage, RegisterPage } from './pages/EmailCodePage'
 import { HomePage } from './pages/HomePage'
 import { NewAssetPage } from './pages/NewAssetPage'
 import { NewChangeRequestPage } from './pages/NewChangeRequestPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { SignInPage } from './pages/SignInPage'
+import { UsersPage } from './pages/UsersPage'
 import { useSession } from './session'
 
 export function App() {
@@ -62,10 +65,18 @@ function SignedIn() {
         <Route path="/catalog/new" element={<NewAssetPage />} />
         <Route path="/catalog/:id" element={<AssetPage />} />
         <Route path="/notifications" element={<NotificationsPage onChange={unread.reload} />} />
+        <Route path="/admin/users" element={<AdminOnly><UsersPage /></AdminOnly>} />
+        <Route path="/admin/clients" element={<AdminOnly><ClientsPage /></AdminOnly>} />
+        <Route path="/admin/audit" element={<AdminOnly><AuditPage /></AdminOnly>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Shell>
   )
+}
+
+// Only an explanation. The services refuse everybody else themselves.
+function AdminOnly({ children }: { children: ReactNode }) {
+  return useSession().user!.roles.includes('Admin') ? children : <p className="calm">Bu sayfa yalnızca Yönetici içindir.</p>
 }
 
 function NotFound() {

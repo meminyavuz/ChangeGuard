@@ -32,6 +32,11 @@ export const riskReasons = {
 
 export const roleNames: Record<string, string> = { Admin: 'Yönetici', Approver: 'Onaylayıcı', User: 'Kullanıcı' }
 
+export const clientPermissions: Record<string, { name: string; detail: string }> = {
+  'catalog:sync': { name: 'Kataloğu güncelleme', detail: 'Kendi varlıklarını ve neleri kullandıklarını bildirir.' },
+  'approvals:read': { name: 'Onay durumunu okuma', detail: 'Yayından önce talebin onaylanıp onaylanmadığını sorar.' },
+}
+
 const assetTypeNames: Record<string, string> = {
   Service: 'Servis',
   Database: 'Veritabanı',
