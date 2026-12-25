@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import type { Approval, ChangeRequest, Impact } from '../api'
 import { ApprovalPanel } from '../components/ApprovalPanel'
 import { AssetPicker } from '../components/AssetPicker'
 import { ChangeRequestForm } from '../components/ChangeRequestForm'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { ImpactPanel } from '../components/ImpactPanel'
+import { RequestTrack } from '../components/RequestTrack'
 import { useAction, useLoad } from '../hooks'
-import { assetTypeName, formatDate, requestStatusNames } from '../labels'
+import { assetTypeName, formatDate, requestState } from '../labels'
 import { useSession } from '../session'
 
-export function ChangeRequestPage() {
+/** Calls onChange after every change, because it can also change what waits for the user. */
+export function ChangeRequestPage({ onChange }: { onChange: () => void }) {
   const { id } = useParams()
   const url = `/api/change-requests/${encodeURIComponent(id!)}`
   const { data, error, reload } = useLoad<ChangeRequest>(url)
@@ -20,7 +22,7 @@ export function ChangeRequestPage() {
       <p><Link to="/change-requests">← Talepler</Link></p>
       {error && <ErrorMessage message={error.message} onRetry={error.status === 404 ? undefined : reload} />}
       {!error && !data && <p role="status">Yükleniyor…</p>}
-      {data && <Details key={data.id} changeRequest={data} url={url} reload={reload} />}
+      {data && <Details key={data.id} changeRequest={data} url={url} reload={() => { reload(); onChange() }} />}
     </>
   )
 }
@@ -28,6 +30,7 @@ export function ChangeRequestPage() {
 // The rules here only decide which buttons are visible. The services check every action themselves.
 function Details({ changeRequest, url, reload }: { changeRequest: ChangeRequest; url: string; reload: () => void }) {
   const { request, user } = useSession()
+  const { state } = useLocation()
   const [editing, setEditing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
 
@@ -54,10 +57,11 @@ function Details({ changeRequest, url, reload }: { changeRequest: ChangeRequest;
     <>
       <div className="heading">
         <h1>{changeRequest.title}</h1>
-        <span className={`badge ${status.toLowerCase()}`}>{requestStatusNames[status]}</span>
       </div>
       <p className="muted">{changeRequest.ownerEmail}, {formatDate(changeRequest.createdAt)}</p>
+      <RequestTrack request={changeRequest} state={requestState(changeRequest, approval.data ?? (notStarted ? null : undefined))} />
       {error && <ErrorMessage message={error} />}
+      {state?.assetNotAdded && assets.length === 0 && <ErrorMessage message={`Varlık eklenemedi. ${state.assetNotAdded}`} />}
 
       {editing && isDraft
         ? (
@@ -91,8 +95,8 @@ function Details({ changeRequest, url, reload }: { changeRequest: ChangeRequest;
 
       {needsImpact && !impact.data && !impact.error && <p role="status">Etki hesaplanıyor…</p>}
       {impact.error && <ErrorMessage message={`Etki hesaplanamadı. ${impact.error.message}`} onRetry={impact.reload} />}
-      {impact.data && <ImpactPanel impact={impact.data} title="Etki" />}
-      {approval.data && <ImpactPanel impact={approval.data} title="Onay başladığındaki etki" />}
+      {impact.data && <ImpactPanel impact={impact.data} changed={assets} title="Etki" />}
+      {approval.data && <ImpactPanel impact={approval.data} changed={assets} title="Onay başladığındaki etki" />}
 
       {approval.error && !notStarted && <ErrorMessage message={approval.error.message} onRetry={approval.reload} />}
       {(approval.data || (notStarted && status === 'Submitted')) && (

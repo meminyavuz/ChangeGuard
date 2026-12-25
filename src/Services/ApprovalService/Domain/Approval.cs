@@ -15,7 +15,9 @@ public enum ApprovalStatus
     Rejected
 }
 
-public record AffectedAsset(Guid Id, string Name, string Type, string OwnerTeam, int Level);
+/// <param name="Uses">The changed and affected assets that it uses directly. Null in approvals from before it was saved.</param>
+public record AffectedAsset(
+    Guid Id, string Name, string Type, string OwnerTeam, int Level, IReadOnlyList<Guid>? Uses = null);
 
 public record MissingAsset(Guid Id, string Name, string Type);
 

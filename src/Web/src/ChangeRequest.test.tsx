@@ -68,7 +68,7 @@ test('list leads to the page of a request', async () => {
     'GET /api/change-requests?page=1&pageSize=20': () => json({ items: [request()], page: 1, pageSize: 20, totalCount: 1 }),
     [`GET ${Url}`]: () => json(request()),
   })
-  open('/', owner)
+  open('/change-requests', owner)
 
   await userEvent.click(await screen.findByRole('link', { name: 'Drop Fax column' }))
 
@@ -236,7 +236,8 @@ test('cancelling asks first, and an approved request that was cancelled is not s
     [`POST ${Url}/cancel`]: () => { current = { ...current, status: 'Cancelled' }; return noContent() },
   })
   open('/change-requests/42', owner)
-  expect(await screen.findByText('Onaylandı')).toBeTruthy()
+  // In the panel of the approval and as the last step of the request.
+  expect(await screen.findAllByText('Onaylandı')).toHaveLength(2)
 
   await userEvent.click(button('Talebi iptal et')!)
   expect(changes).toEqual([])

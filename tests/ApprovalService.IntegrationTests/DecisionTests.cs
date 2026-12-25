@@ -200,4 +200,39 @@ public class DecisionTests(ApprovalApiFactory factory) : IClassFixture<ApprovalA
         Assert.DoesNotContain(rejected, approvedIds);
         Assert.Contains(rejected, await Ids("Rejected"));
     }
+
+    [Fact]
+    public async Task Approver_finds_what_waits_for_their_decision()
+    {
+        var waiting = await StartApproval();
+        var decided = await StartApproval();
+        var finished = await StartApproval("Low");
+        var own = _others.AddChangeRequest(First);
+        (await factory.CreateClientAs(First).PostAsync(Url(own), null)).EnsureSuccessStatusCode();
+        await Approve(decided, First);
+        await Approve(finished, Second);
+
+        async Task<Guid[]> Waiting(string email) =>
+            (await factory.CreateClientAs(email, "Approver")
+                .GetFromJsonAsync<PageResponse>("/api/approvals?pageSize=100&awaitingMe=true"))!
+            .Items.Select(a => a.ChangeRequestId).Intersect([waiting, decided, finished, own]).ToArray();
+
+        Assert.Equal([waiting], await Waiting(First));
+        Assert.Equal([own, decided, waiting], await Waiting(Second));
+    }
+
+    [Fact]
+    public async Task Approvals_of_certain_requests_can_be_read_together()
+    {
+        var first = await StartApproval();
+        await StartApproval();
+        var client = factory.CreateClientAs("reader@example.com");
+
+        var page = (await client.GetFromJsonAsync<PageResponse>(
+            $"/api/approvals?changeRequestId={first}&changeRequestId={Guid.NewGuid()}"))!;
+
+        Assert.Equal([first], page.Items.Select(a => a.ChangeRequestId));
+        var tooMany = string.Join('&', Enumerable.Range(0, 101).Select(_ => $"changeRequestId={Guid.NewGuid()}"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/approvals?{tooMany}")).StatusCode);
+    }
 }

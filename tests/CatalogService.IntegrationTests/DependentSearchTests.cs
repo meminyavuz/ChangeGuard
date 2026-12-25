@@ -10,7 +10,8 @@ public class DependentSearchTests(CatalogApiFactory factory) : IClassFixture<Cat
     private readonly HttpClient _user = factory.CreateClientAs("User");
 
     private record AssetResponse(Guid Id, string Name, string Type, string OwnerTeam);
-    private record SearchResponse(AssetResponse[] Dependents, Guid[] MissingAssetIds);
+    private record Usage(Guid AssetId, Guid DependsOnId);
+    private record SearchResponse(AssetResponse[] Dependents, Usage[] Usages, Guid[] MissingAssetIds);
 
     private async Task<Guid> Create(string name, params Guid[] dependsOn)
     {
@@ -47,6 +48,9 @@ public class DependentSearchTests(CatalogApiFactory factory) : IClassFixture<Cat
         Assert.Equal(
             [new AssetResponse(one, "search.a-one", "Service", "Sales"), new AssetResponse(both, "search.b-both", "Service", "Sales")],
             result.Dependents);
+        Assert.Equal(
+            new HashSet<Usage> { new(both, customers), new(both, orders), new(one, orders) }, [.. result.Usages]);
+        Assert.Equal(3, result.Usages.Length);
         Assert.Empty(result.MissingAssetIds);
     }
 

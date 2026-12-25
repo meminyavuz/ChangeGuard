@@ -9,7 +9,7 @@ public class StartApprovalTests(ApprovalApiFactory factory) : IClassFixture<Appr
     private const string Approver = "approver@example.com";
     private readonly FakeServices _others = factory.Others;
 
-    private record AffectedAsset(string Name, string Type, string OwnerTeam, int Level);
+    private record AffectedAsset(string Name, string Type, string OwnerTeam, int Level, Guid[] Uses);
     private record MissingAsset(string Name, string Type);
     private record ApprovalResponse(
         Guid ChangeRequestId, string Title, string RequesterEmail, string Risk, int RequiredApprovals, string Status,
@@ -40,7 +40,9 @@ public class StartApprovalTests(ApprovalApiFactory factory) : IClassFixture<Appr
             (approval.ChangeRequestId, approval.Title, approval.RequesterEmail, approval.StartedByEmail));
         Assert.Equal(("High", "Pending", 1, 1),
             (approval.Risk, approval.Status, approval.AffectedAssetCount, approval.AffectedTeamCount));
-        Assert.Equal([new AffectedAsset("Billing", "Service", "Finance", 1)], approval.AffectedAssets);
+        var affected = Assert.Single(approval.AffectedAssets);
+        Assert.Equal(new AffectedAsset("Billing", "Service", "Finance", 1, []), affected with { Uses = [] });
+        Assert.Equal([FakeServices.ChangedAsset], affected.Uses);
         Assert.Equal([new MissingAsset("OldTable", "Table")], approval.MissingAssets);
         Assert.InRange(approval.StartedAt, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(1));
     }

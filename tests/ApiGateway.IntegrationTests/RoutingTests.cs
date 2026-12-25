@@ -20,6 +20,7 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
     [InlineData("DELETE", $"/api/change-requests/{Id}/assets/{Id}", "change-requests")]
     [InlineData("POST", $"/api/change-requests/{Id}/submit", "change-requests")]
     [InlineData("GET", $"/api/change-requests/{Id}/impact", "impact")]
+    [InlineData("GET", $"/api/assets/{Id}/impact", "impact")]
     [InlineData("POST", $"/api/change-requests/{Id}/approval", "approvals")]
     [InlineData("POST", $"/api/change-requests/{Id}/approval/approve", "approvals")]
     [InlineData("GET", "/api/approvals?status=Pending", "approvals")]

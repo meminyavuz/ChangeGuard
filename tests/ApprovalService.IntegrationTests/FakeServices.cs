@@ -10,6 +10,8 @@ public class FakeServices : HttpMessageHandler
 {
     private readonly ConcurrentDictionary<string, Func<CancellationToken, Task<HttpResponseMessage>>> _responses = new();
 
+    public static readonly Guid ChangedAsset = Guid.NewGuid();
+
     public ConcurrentQueue<HttpRequestMessage> Requests { get; } = new();
 
     public Guid AddChangeRequest(string ownerEmail, string status = "Submitted", string risk = "High")
@@ -52,7 +54,7 @@ public class FakeServices : HttpMessageHandler
         affectedTeamCount = 1,
         affectedAssets = new[]
         {
-            new { id = Guid.NewGuid(), name = "Billing", type = "Service", ownerTeam = "Finance", level = 1 }
+            new { id = Guid.NewGuid(), name = "Billing", type = "Service", ownerTeam = "Finance", level = 1, uses = new[] { ChangedAsset } }
         },
         missingAssets = new[] { new { id = Guid.NewGuid(), name = "OldTable", type = "Table" } }
     });

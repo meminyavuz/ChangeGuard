@@ -1,36 +1,63 @@
-import type { Impact } from '../api'
-import { assetTypeName, riskNames } from '../labels'
+import { useState } from 'react'
+import type { AssetReference, Impact } from '../api'
+import { assetTypeName, riskNames, riskReasons } from '../labels'
+import { ImpactMap, MapLimit } from './ImpactMap'
 
-export function ImpactPanel({ impact, title }: { impact: Impact; title: string }) {
-  const levels = [...new Set(impact.affectedAssets.map((asset) => asset.level))].sort((a, b) => a - b)
+type Props = { impact: Impact; changed: AssetReference[]; title: string }
+
+export function ImpactPanel({ impact, changed, title }: Props) {
+  // On a phone the list is easier to read than a map that has to be moved.
+  const [asMap, setAsMap] = useState(() => window.matchMedia?.('(min-width: 60rem)').matches ?? false)
+  const { affectedAssets, affectedAssetCount } = impact
+  // Approvals from before the map existed do not say who uses what.
+  const canBeMap = affectedAssetCount > 0 && affectedAssetCount <= MapLimit && affectedAssets.every((asset) => asset.uses)
 
   return (
     <section className="panel">
-      <h2>{title} <span className={`badge risk-${impact.risk.toLowerCase()}`}>{riskNames[impact.risk]}</span></h2>
+      <div className="title">
+        <h2>{title} <span className={`badge risk-${impact.risk.toLowerCase()}`}>{riskNames[impact.risk]}</span></h2>
+        {canBeMap && (
+          <div className="choice" role="group" aria-label="Görünüm">
+            <button type="button" aria-pressed={asMap} onClick={() => setAsMap(true)}>Harita</button>
+            <button type="button" aria-pressed={!asMap} onClick={() => setAsMap(false)}>Liste</button>
+          </div>
+        )}
+      </div>
       {impact.missingAssets.map((asset) => (
         <p key={asset.id} className="error">{asset.name} artık katalogda yok, onu kimin kullandığı bilinmiyor.</p>
       ))}
-      {impact.affectedAssetCount === 0
+      {affectedAssetCount === 0
         ? <p>Katalogda etkilenen varlık yok. Kataloğa yazılmamış bağlantılar burada görünmez.</p>
-        : <p>{impact.affectedAssetCount} varlık ve {impact.affectedTeamCount} ekip etkilenir.</p>}
-      <ol className="chain">
-        {levels.map((level) => {
-          const name = level === 1 ? 'Doğrudan kullananlar' : `${level}. adımda etkilenenler`
-          return (
-            <li key={level}>
-              <h3>{name}</h3>
-              <ul aria-label={name}>
-                {impact.affectedAssets.filter((asset) => asset.level === level).map((asset) => (
-                  <li key={asset.id}>
-                    <strong>{asset.name}</strong>
-                    <span className="muted">{assetTypeName(asset.type)}, {asset.ownerTeam}</span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          )
-        })}
-      </ol>
+        : <p>{affectedAssetCount} varlık ve {impact.affectedTeamCount} ekip etkilenir.</p>}
+      <p className="muted">{riskReasons[impact.risk]}</p>
+      {affectedAssetCount > 0 && (canBeMap && asMap
+        ? <ImpactMap changed={changed} affected={affectedAssets} />
+        : <ImpactList affected={affectedAssets} />)}
     </section>
+  )
+}
+
+function ImpactList({ affected }: { affected: Impact['affectedAssets'] }) {
+  const levels = [...new Set(affected.map((asset) => asset.level))].sort((a, b) => a - b)
+
+  return (
+    <ol className="chain">
+      {levels.map((level) => {
+        const name = level === 1 ? 'Doğrudan kullananlar' : `${level}. adımda etkilenenler`
+        return (
+          <li key={level}>
+            <h3>{name}</h3>
+            <ul aria-label={name}>
+              {affected.filter((asset) => asset.level === level).map((asset) => (
+                <li key={asset.id}>
+                  <strong>{asset.name}</strong>
+                  <span className="muted">{assetTypeName(asset.type)}, {asset.ownerTeam}</span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

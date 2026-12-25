@@ -85,6 +85,10 @@ public class FakeServices : HttpMessageHandler
                     .Where(_assets.ContainsKey)
                     .Select(id => _assets[id])
                     .ToArray(),
+                usages = ids
+                    .SelectMany(id => _dependents.TryGetValue(id, out var found)
+                        ? found.Select(user => new { assetId = user, dependsOnId = id }) : [])
+                    .ToArray(),
                 missingAssetIds = ids.Where(id => !_assets.ContainsKey(id)).ToArray()
             });
         }

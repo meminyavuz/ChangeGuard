@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { json, open as openWith, tokenFor } from './testing'
@@ -24,6 +24,8 @@ async function signIn() {
 
 beforeEach(() => {
   fetchMock.mockReset()
+  // For everything that a test does not care about, such as the approvals of the listed requests.
+  fetchMock.mockImplementation(async () => pageOf([]))
   vi.stubGlobal('fetch', fetchMock)
 })
 
@@ -37,13 +39,13 @@ test('visitor signs in and sees the change requests', async () => {
   fetchMock
     .mockResolvedValueOnce(json({ accessToken: token, expiresIn: 900 }))
     .mockResolvedValueOnce(pageOf([request('Drop Fax column'), request('Hidden plan', 'Draft')]))
-  open()
+  open('/change-requests')
   expect(screen.queryByRole('table')).toBeNull()
 
   await signIn()
 
   expect(await screen.findByText('Drop Fax column')).toBeTruthy()
-  expect(screen.getByText('Taslak')).toBeTruthy()
+  expect(within(screen.getByRole('table')).getByText('Taslak')).toBeTruthy()
   expect(screen.getByText('ayşe@example.com')).toBeTruthy()
   const [login, list] = fetchMock.mock.calls
   expect(login![0]).toBe('/api/auth/login')
@@ -95,7 +97,7 @@ test.each([tokenFor('ayse@example.com', { secondsLeft: -1 }), 'broken', 'x.%%%.x
 
 test('user signs out', async () => {
   fetchMock.mockResolvedValueOnce(pageOf([]))
-  open('/', 'ayse@example.com')
+  open('/change-requests', 'ayse@example.com')
 
   await userEvent.click(await screen.findByRole('button', { name: 'Çıkış yap' }))
 
@@ -106,16 +108,17 @@ test('user signs out', async () => {
 
 test('text of other users is never treated as HTML', async () => {
   fetchMock.mockResolvedValueOnce(pageOf([request('<img src=x onerror=alert(1)>')]))
-  open('/', 'ayse@example.com')
+  open('/change-requests', 'ayse@example.com')
 
   expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeTruthy()
   expect(document.querySelector('img')).toBeNull()
 })
 
 test('user goes through the pages', async () => {
-  fetchMock
-    .mockResolvedValueOnce(pageOf([request('First')], 1, 21))
-    .mockResolvedValueOnce(pageOf([request('Last')], 2, 21))
+  fetchMock.mockImplementation(async (url) => {
+    if (String(url).startsWith('/api/approvals')) return pageOf([])
+    return String(url).includes('page=2') ? pageOf([request('Last')], 2, 21) : pageOf([request('First')], 1, 21)
+  })
   open('/change-requests', 'ayse@example.com')
   await screen.findByText('First')
   expect(screen.getByRole('button', { name: 'Önceki' })).toHaveProperty('disabled', true)
@@ -125,12 +128,12 @@ test('user goes through the pages', async () => {
   expect(await screen.findByText('Last')).toBeTruthy()
   expect(screen.queryByText('First')).toBeNull()
   expect(screen.getByRole('button', { name: 'Sonraki' })).toHaveProperty('disabled', true)
-  expect(fetchMock.mock.calls[1]![0]).toBe('/api/change-requests?page=2&pageSize=20')
+  expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/change-requests?page=2&pageSize=20')
 })
 
 test('empty list is explained', async () => {
   fetchMock.mockResolvedValueOnce(pageOf([]))
-  open('/', 'ayse@example.com')
+  open('/change-requests', 'ayse@example.com')
 
   expect(await screen.findByText(/Henüz değişiklik talebi yok/)).toBeTruthy()
 })
@@ -139,7 +142,7 @@ test('failed list can be loaded again', async () => {
   fetchMock
     .mockResolvedValueOnce(json({ detail: 'Try later.' }, 503))
     .mockResolvedValueOnce(pageOf([request('Drop Fax column')]))
-  open('/', 'ayse@example.com')
+  open('/change-requests', 'ayse@example.com')
 
   expect((await screen.findByRole('alert')).textContent).toContain('şu anda cevap veremiyor')
   await userEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))

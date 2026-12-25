@@ -63,13 +63,34 @@ public class ChangeRequestsController(
     private IQueryable<ChangeRequest> Visible =>
         db.ChangeRequests.Where(r => r.OwnerId == UserId || r.SubmittedAt != null);
 
+    /// <param name="search">Only requests with this text in their title.</param>
+    /// <param name="status">Only requests with this status.</param>
+    /// <param name="id">Only these requests.</param>
+    /// <param name="mine">Only requests of the caller.</param>
     [HttpGet]
     public async Task<ActionResult<ChangeRequestPageResponse>> List(
+        [StringLength(ChangeRequest.TitleMaxLength)] string? search,
+        ChangeRequestStatus? status,
+        [FromQuery, MaxLength(100)] Guid[]? id,
+        bool mine = false,
         [Range(1, 1_000_000)] int page = 1,
         [Range(1, 100)] int pageSize = 20)
     {
-        var totalCount = await Visible.CountAsync();
-        var items = await Visible
+        var query = Visible.Where(r => (status == null || r.Status == status) && (!mine || r.OwnerId == UserId));
+        if (id is { Length: > 0 })
+        {
+            query = query.Where(r => id.Contains(r.Id));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            // The user searches for text, so characters with a meaning in SQL patterns lose it.
+            var part = search.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+            query = query.Where(r => EF.Functions.ILike(r.Title, $"%{part}%", @"\"));
+        }
+
+        var totalCount = await query.CountAsync();
+        var items = await query
             .OrderByDescending(r => r.CreatedAt)
             .ThenByDescending(r => r.Id)
             .Skip((page - 1) * pageSize)

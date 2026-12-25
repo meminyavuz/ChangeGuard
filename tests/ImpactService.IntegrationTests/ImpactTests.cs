@@ -9,10 +9,10 @@ public class ImpactTests(ImpactApiFactory factory) : IClassFixture<ImpactApiFact
     private readonly FakeServices _others = factory.Others;
     private readonly HttpClient _client = factory.Identity.SignIn(factory.CreateClient());
 
-    private record AffectedAsset(Guid Id, string Name, string Type, string OwnerTeam, int Level);
+    private record AffectedAsset(Guid Id, string Name, string Type, string OwnerTeam, int Level, Guid[] Uses);
     private record MissingAsset(Guid Id, string Name, string Type);
     private record ImpactResponse(
-        Guid ChangeRequestId, string Risk, int AffectedAssetCount, int AffectedTeamCount,
+        string Risk, int AffectedAssetCount, int AffectedTeamCount,
         AffectedAsset[] AffectedAssets, MissingAsset[] MissingAssets);
 
     private static string Url(Guid id) => $"/api/change-requests/{id}/impact";
@@ -34,7 +34,8 @@ public class ImpactTests(ImpactApiFactory factory) : IClassFixture<ImpactApiFact
         var impact = await Analyze(customers);
 
         Assert.Equal([("Api", 1), ("Billing", 1), ("Report", 2)], Levels(impact));
-        Assert.Equal(new AffectedAsset(report, "Report", "Service", "Finance", 2), impact.AffectedAssets[^1]);
+        Assert.Equal(
+            new AffectedAsset(report, "Report", "Service", "Finance", 2, []), impact.AffectedAssets[^1] with { Uses = [] });
         Assert.Equal(("High", 3, 2), (impact.Risk, impact.AffectedAssetCount, impact.AffectedTeamCount));
         Assert.Empty(impact.MissingAssets);
     }
@@ -121,6 +122,39 @@ public class ImpactTests(ImpactApiFactory factory) : IClassFixture<ImpactApiFact
         Assert.Equal(risk, impact.Risk);
         Assert.Equal([new MissingAsset(deleted, "deleted.table", "Service")], impact.MissingAssets);
         Assert.Equal(affected, impact.AffectedAssetCount);
+    }
+
+    [Fact]
+    public async Task Every_affected_asset_tells_what_it_uses()
+    {
+        var table = _others.AddAsset("uses.table");
+        var other = _others.AddAsset("uses.other");
+        var a = _others.AddAsset("uses.a", uses: table);
+        var b = _others.AddAsset("uses.b", uses: [table, a]);
+        var c = _others.AddAsset("uses.c", uses: [a, b, other]);
+
+        var uses = (await Analyze(table)).AffectedAssets.ToDictionary(x => x.Id, x => x.Uses.ToHashSet());
+
+        Assert.Equal([table], uses[a]);
+        Assert.Equal([table, a], uses[b]);
+        // The other asset does not change, so it does not explain anything.
+        Assert.Equal([a, b], uses[c]);
+    }
+
+    [Fact]
+    public async Task Impact_of_an_asset_is_shown_without_a_change_request()
+    {
+        var table = _others.AddAsset("preview.table");
+        var service = _others.AddAsset("preview.service", "Finance", table);
+        _others.AddAsset("preview.report", "Sales", service);
+
+        var impact = (await _client.GetFromJsonAsync<ImpactResponse>($"/api/assets/{table}/impact"))!;
+
+        Assert.Equal([("preview.service", 1), ("preview.report", 2)], Levels(impact));
+        Assert.Equal("High", impact.Risk);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/assets/{Guid.NewGuid()}/impact")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync($"/api/assets/{table}/impact")).StatusCode);
     }
 
     [Fact]

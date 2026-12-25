@@ -6,7 +6,6 @@ import { json, open, serve, tokenFor } from './testing'
 const empty = (status: number) => new Response(null, { status })
 const accepted = () => json({ message: 'Check your email to continue.' }, 202)
 const signedIn = () => json({ accessToken: tokenFor('ayse@example.com') })
-const emptyList = () => json({ items: [], page: 1, pageSize: 20, totalCount: 0 })
 
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 const type = (label: string, text: string) => userEvent.type(screen.getByLabelText(label), text)
@@ -32,14 +31,13 @@ test('visitor registers and is signed in', async () => {
     'POST /api/auth/register': accepted,
     'POST /api/auth/confirm': () => json({ id: '1' }, 201),
     'POST /api/auth/login': signedIn,
-    'GET /api/change-requests?page=1&pageSize=20': emptyList,
   })
   open('/')
   await userEvent.click(screen.getByRole('link', { name: 'Hesap oluştur' }))
 
   await register()
 
-  expect(await screen.findByText(/Henüz değişiklik talebi yok/)).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Neyi değiştireceksin?' })).toBeTruthy()
   expect(changes).toEqual([
     { call: 'POST /api/auth/register', body: { email: 'ayse@example.com' } },
     { call: 'POST /api/auth/confirm', body: { code: 'abc-123', password: 'Passw0rd!' } },
@@ -52,7 +50,6 @@ test('forgotten password is replaced, starting with the email that was already t
     'POST /api/auth/forgot-password': accepted,
     'POST /api/auth/reset-password': () => empty(204),
     'POST /api/auth/login': signedIn,
-    'GET /api/change-requests?page=1&pageSize=20': emptyList,
   })
   open('/')
   await type('E-posta', 'ayse@example.com')
@@ -64,7 +61,7 @@ test('forgotten password is replaced, starting with the email that was already t
   await type('Yeni şifre', 'Passw0rd!')
   await click('Şifreyi değiştir')
 
-  expect(await screen.findByText(/Henüz değişiklik talebi yok/)).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Neyi değiştireceksin?' })).toBeTruthy()
   expect(changes.map((change) => change.call)).toEqual([
     'POST /api/auth/forgot-password', 'POST /api/auth/reset-password', 'POST /api/auth/login'])
 })
@@ -162,8 +159,8 @@ test('password can be made visible', async () => {
 })
 
 test('signed-in user does not see the registration', async () => {
-  serve({ 'GET /api/change-requests?page=1&pageSize=20': emptyList })
+  serve({})
   open('/register', tokenFor('ayse@example.com'))
 
-  expect(await screen.findByText(/Henüz değişiklik talebi yok/)).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Neyi değiştireceksin?' })).toBeTruthy()
 })

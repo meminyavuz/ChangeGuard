@@ -69,13 +69,29 @@ public class ApprovalsController(
     private Guid UserId => Guid.Parse(User.FindFirstValue("sub")!);
     private string UserEmail => User.FindFirstValue("email")!;
 
+    /// <param name="status">Only approvals with this status.</param>
+    /// <param name="changeRequestId">Only approvals of these change requests.</param>
+    /// <param name="awaitingMe">Only what the caller can still decide, if they are an approver.</param>
     [HttpGet("approvals")]
     public async Task<ActionResult<ApprovalPageResponse>> List(
         ApprovalStatus? status,
+        [FromQuery, MaxLength(100)] Guid[]? changeRequestId,
+        bool awaitingMe = false,
         [Range(1, 1_000_000)] int page = 1,
         [Range(1, 100)] int pageSize = 20)
     {
         var query = db.Approvals.Where(a => status == null || a.Status == status);
+        if (changeRequestId is { Length: > 0 })
+        {
+            query = query.Where(a => changeRequestId.Contains(a.ChangeRequestId));
+        }
+
+        if (awaitingMe)
+        {
+            query = query.Where(a => a.Status == ApprovalStatus.Pending
+                && a.RequesterId != UserId
+                && a.Decisions.All(d => d.ApproverId != UserId));
+        }
 
         var totalCount = await query.CountAsync();
         var items = await query

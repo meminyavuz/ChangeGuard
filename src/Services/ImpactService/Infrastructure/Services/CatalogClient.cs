@@ -4,7 +4,10 @@ namespace ChangeGuard.ImpactService.Infrastructure.Services;
 
 public record CatalogAsset(Guid Id, string Name, string Type, string OwnerTeam);
 
-public record DependentSearchResult(IReadOnlyList<CatalogAsset> Dependents, IReadOnlyList<Guid> MissingAssetIds);
+public record AssetUsage(Guid AssetId, Guid DependsOnId);
+
+public record DependentSearchResult(
+    IReadOnlyList<CatalogAsset> Dependents, IReadOnlyList<AssetUsage> Usages, IReadOnlyList<Guid> MissingAssetIds);
 
 public class CatalogClient(HttpClient http)
 {

@@ -78,9 +78,24 @@ export type Impact = {
   affectedAssetCount: number
   affectedTeamCount: number
   /** Level 1 uses a changed asset directly, level 2 uses one of level 1, and so on. */
-  affectedAssets: (Asset & { level: number })[]
+  affectedAssets: (Asset & {
+    level: number
+    /** The changed and affected assets that it uses directly. Missing in older approvals. */
+    uses?: string[] | null
+  })[]
   /** Changed assets that were deleted from the catalog. */
   missingAssets: AssetReference[]
+}
+
+export type ApprovalSummary = {
+  changeRequestId: string
+  title: string
+  requesterEmail: string
+  risk: Impact['risk']
+  requiredApprovals: number
+  approvalCount: number
+  status: Approval['status']
+  startedAt: string
 }
 
 /** Contains the impact at the time when the approval was started. */

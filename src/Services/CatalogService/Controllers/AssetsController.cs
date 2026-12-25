@@ -20,8 +20,12 @@ public record AssetPageResponse(IReadOnlyList<AssetResponse> Items, int Page, in
 
 public record DependentSearchRequest([Required, MinLength(1), MaxLength(500)] Guid[] AssetIds);
 
+/// <summary>One asset uses another one directly.</summary>
+public record AssetUsage(Guid AssetId, Guid DependsOnId);
+
+/// <param name="Usages">Which dependent uses which of the given assets.</param>
 public record DependentSearchResponse(
-    IReadOnlyList<AssetResponse> Dependents, IReadOnlyList<Guid> MissingAssetIds);
+    IReadOnlyList<AssetResponse> Dependents, IReadOnlyList<AssetUsage> Usages, IReadOnlyList<Guid> MissingAssetIds);
 
 [ApiController]
 [Route("api/assets")]
@@ -78,8 +82,12 @@ public class AssetsController(CatalogDbContext db) : ControllerBase
             .ThenBy(a => a.Id)
             .Select(a => new AssetResponse(a.Id, a.Name, a.Type, a.OwnerTeam, a.ManagedByClientId))
             .ToListAsync();
+        var usages = await db.AssetDependencies
+            .Where(d => assetIds.Contains(d.DependsOnId))
+            .Select(d => new AssetUsage(d.AssetId, d.DependsOnId))
+            .ToListAsync();
 
-        return new DependentSearchResponse(dependents, assetIds.Except(existingIds).ToList());
+        return new DependentSearchResponse(dependents, usages, assetIds.Except(existingIds).ToList());
     }
 
     [Authorize(Roles = AdminRole)]
