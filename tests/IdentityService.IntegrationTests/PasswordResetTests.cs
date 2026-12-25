@@ -40,7 +40,7 @@ public class PasswordResetTests(IdentityApiFactory factory) : IClassFixture<Iden
         Assert.Equal(HttpStatusCode.BadRequest, await Reset(code, "Other123!"));
 
         var notice = factory.Emails.To("forgot@example.com")[^1];
-        Assert.Contains("changed", notice.Subject);
+        Assert.Equal("ChangeGuard şifren değişti", notice.Subject);
         Assert.Null(notice.Code);
 
         var sent = Assert.Single(await factory.Services.OutboxEventsAsync<IdentityDbContext>(id));
@@ -64,7 +64,7 @@ public class PasswordResetTests(IdentityApiFactory factory) : IClassFixture<Iden
         // Only the owner of the mailbox learns it.
         var email = Assert.Single(factory.Emails.To("unknown@example.com"));
         Assert.Null(email.Code);
-        Assert.Contains("no ChangeGuard account", email.Text);
+        Assert.Contains("ChangeGuard hesabı yok", email.Text);
     }
 
     [Fact]

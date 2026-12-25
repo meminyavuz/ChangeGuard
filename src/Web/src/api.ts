@@ -79,6 +79,21 @@ export type ChangeRequest = {
   assets: AssetReference[]
 }
 
+export type TeamSubscription = { id: string; team: string }
+
+export type Notification = {
+  id: string
+  type: 'ApprovalStarted' | 'ChangeApproved' | 'ChangeRejected'
+  changeRequestId: string
+  title: string
+  /** The affected teams that the user follows. Empty when it is only about the user's own request. */
+  teams: string[]
+  createdAt: string
+  readAt: string | null
+}
+
+export type NotificationPage = Page<Notification> & { unreadCount: number }
+
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
 
 export type Impact = {

@@ -51,7 +51,7 @@ public class RegisterTests(IdentityApiFactory factory) : IClassFixture<IdentityA
         // Only the owner of the mailbox learns it.
         var email = factory.Emails.To("known@example.com")[^1];
         Assert.Null(email.Code);
-        Assert.Contains("already", email.Text);
+        Assert.Contains("zaten bir ChangeGuard hesabı var", email.Text);
     }
 
     [Fact]

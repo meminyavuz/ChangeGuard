@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ApiError, ApprovalSummary, ChangeRequest, Page } from './api'
+import type { ApiError, ApprovalSummary, ChangeRequest, NotificationPage, Page } from './api'
 import { useSession } from './session'
 
 type Result<T> = { key: string; data?: T; error?: ApiError }
@@ -75,6 +75,20 @@ export function useApprovals(requests: ChangeRequest[]) {
     ? new Map<string, ApprovalSummary>()
     : data && new Map(data.items.map((item) => [item.changeRequestId, item]))
   return { byRequest, error, reload }
+}
+
+/** How many notifications the user has not read. Unknown is shown like none, because it is only a hint. */
+export function useUnreadCount() {
+  const { data, reload } = useLoad<NotificationPage>('/api/notifications?unreadOnly=true&pageSize=1')
+  return { count: data?.unreadCount ?? 0, reload }
+}
+
+/** Runs the action once a minute, as long as somebody can see the page. */
+export function useEveryMinute(action: () => void) {
+  useEffect(() => {
+    const timer = setInterval(() => { if (!document.hidden) action() }, 60_000)
+    return () => clearInterval(timer)
+  }, [action])
 }
 
 export type Decisions = { items?: ApprovalSummary[]; error?: ApiError; reload: () => void }

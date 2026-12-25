@@ -232,7 +232,7 @@ test('quick search finds requests, assets and pages with the keyboard', async ()
   open('/change-requests/new', user)
 
   await userEvent.keyboard('{Control>}k{/Control}')
-  expect(screen.getAllByRole('option')).toHaveLength(4)
+  expect(screen.getAllByRole('option')).toHaveLength(5)
   await userEvent.type(screen.getByRole('combobox'), 'stok')
   expect(await screen.findByRole('option', { name: /Request 1/ })).toBeTruthy()
   expect(screen.getByRole('option', { name: /Request 1/ }).getAttribute('aria-selected')).toBe('true')

@@ -295,7 +295,26 @@ kbd { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: 4p
 .panel .neighbors .more { justify-content: center; border-style: dashed; color: var(--accent); }
 .side-list .plain { position: absolute; right: 4px; top: 9px; background: var(--surface); color: var(--danger); font-size: 1.3rem; }
 
+.with-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: 2rem; align-items: start; }
+.with-side > .panel { margin: 0; }
+.with-side .types { margin: 0; }
+.with-side p > button { display: inline-flex; align-items: center; gap: 0.4rem; }
+.with-side p:first-child { margin-top: 0; }
+.day { margin: 1.4rem 0 0.6rem; font-size: 0.9375rem; color: var(--muted); }
+.notifications { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.notifications li { display: flex; align-items: center; gap: 0.9rem; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; }
+.notifications .unread { background: var(--surface); }
+.notifications div { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.notifications a { color: inherit; text-decoration: none; }
+.notifications a:hover { text-decoration: underline; }
+.notifications .unread a { font-weight: 600; }
+.notifications time { color: var(--muted); font-size: 0.875rem; }
+.mark { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; flex: none; border-radius: 50%; color: var(--warning); background: color-mix(in srgb, currentColor 14%, var(--surface)); }
+.mark.ChangeApproved { color: var(--accent); }
+.mark.ChangeRejected { color: var(--danger); }
+
 @media (max-width: 52rem) {
+  .with-side { grid-template-columns: minmax(0, 1fr); }
   .neighbors { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .neighbors svg:not(.icon) { display: none; }
   .panel .neighbors .center { margin-top: 0; }

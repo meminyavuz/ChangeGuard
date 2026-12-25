@@ -16,6 +16,8 @@ public record NotificationResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ReadAt);
 
+public record MarkAsReadRequest([Required, MinLength(1), MaxLength(100)] Guid[] Ids);
+
 public record NotificationPageResponse(
     IReadOnlyList<NotificationResponse> Items, int Page, int PageSize, int TotalCount, int UnreadCount);
 
@@ -51,6 +53,19 @@ public class NotificationsController(NotificationDbContext db) : ControllerBase
             .ToListAsync();
 
         return new NotificationPageResponse(items, page, pageSize, totalCount, unreadCount);
+    }
+
+    /// <summary>
+    /// Marks the notifications that the user has on the screen. It asks for their ids, so that one
+    /// that arrives in the meantime stays unread. Ids of other users are ignored.
+    /// </summary>
+    [HttpPut("read")]
+    public async Task<IActionResult> MarkSeveralAsRead(MarkAsReadRequest request)
+    {
+        await db.Notifications
+            .Where(n => n.UserId == UserId && n.ReadAt == null && request.Ids.Contains(n.Id))
+            .ExecuteUpdateAsync(n => n.SetProperty(x => x.ReadAt, DateTimeOffset.UtcNow));
+        return NoContent();
     }
 
     /// <summary>Marking a notification again keeps the time at which it was first read.</summary>

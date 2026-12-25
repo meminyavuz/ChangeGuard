@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Shell } from './components/Shell'
-import { useDecisions } from './hooks'
+import { useDecisions, useEveryMinute, useUnreadCount } from './hooks'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { AssetPage } from './pages/AssetPage'
 import { CatalogPage } from './pages/CatalogPage'
@@ -11,6 +11,7 @@ import { ForgotPasswordPage, RegisterPage } from './pages/EmailCodePage'
 import { HomePage } from './pages/HomePage'
 import { NewAssetPage } from './pages/NewAssetPage'
 import { NewChangeRequestPage } from './pages/NewChangeRequestPage'
+import { NotificationsPage } from './pages/NotificationsPage'
 import { SignInPage } from './pages/SignInPage'
 import { useSession } from './session'
 
@@ -33,16 +34,22 @@ export function App() {
 function SignedIn() {
   const { pathname } = useLocation()
   const decisions = useDecisions()
+  const unread = useUnreadCount()
   const { reload } = decisions
-  // Other people work at the same time, so the number in the menu is renewed with every page.
+  const reloadAll = useCallback(() => {
+    reload()
+    unread.reload()
+  }, [reload, unread.reload])
+  // Other people work at the same time, so the numbers in the menu are renewed with every page and every minute.
+  useEveryMinute(reloadAll)
   const shown = useRef(pathname)
   useEffect(() => {
-    if (shown.current !== pathname) reload()
+    if (shown.current !== pathname) reloadAll()
     shown.current = pathname
-  }, [reload, pathname])
+  }, [reloadAll, pathname])
 
   return (
-    <Shell decisionCount={decisions.items?.length ?? 0}>
+    <Shell decisionCount={decisions.items?.length ?? 0} unreadCount={unread.count}>
       <Routes>
         <Route path="/" element={<HomePage decisions={decisions} />} />
         <Route path="/register" element={<Navigate to="/" replace />} />
@@ -54,6 +61,7 @@ function SignedIn() {
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/catalog/new" element={<NewAssetPage />} />
         <Route path="/catalog/:id" element={<AssetPage />} />
+        <Route path="/notifications" element={<NotificationsPage onChange={unread.reload} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Shell>

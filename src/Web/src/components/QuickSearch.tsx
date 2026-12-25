@@ -33,6 +33,7 @@ export function QuickSearch({ onClose }: { onClose: () => void }) {
     { key: 'new', icon: 'plus', title: 'Yeni talep', detail: 'Değişiklik talebi aç', to: '/change-requests/new' },
     { key: 'requests', icon: 'requests', title: 'Talepler', detail: 'Bütün değişiklik talepleri', to: '/change-requests' },
     { key: 'catalog', icon: 'asset', title: 'Katalog', detail: 'Bütün varlıklar', to: '/catalog' },
+    { key: 'notifications', icon: 'bell', title: 'Bildirimler', detail: 'Bildirimler ve takip ettiğin ekipler', to: '/notifications' },
   ]
   if (user!.roles.includes('Approver')) {
     pages.push({ key: 'approvals', icon: 'approvals', title: 'Onayını bekleyenler', detail: 'Kararını bekleyen talepler', to: '/approvals' })

@@ -25,6 +25,7 @@ public class RoutingTests(GatewayFactory factory) : IClassFixture<GatewayFactory
     [InlineData("POST", $"/api/change-requests/{Id}/approval/approve", "approvals")]
     [InlineData("GET", "/api/approvals?status=Pending", "approvals")]
     [InlineData("PUT", $"/api/notifications/{Id}/read", "notifications")]
+    [InlineData("PUT", "/api/notifications/read", "notifications")]
     [InlineData("DELETE", $"/api/team-subscriptions/{Id}", "notifications")]
     [InlineData("GET", "/api/audit-entries?type=role.granted", "audit")]
     public async Task Request_reaches_the_right_service_with_the_token_of_the_user(string method, string url, string service)

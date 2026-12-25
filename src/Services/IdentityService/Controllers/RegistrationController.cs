@@ -137,22 +137,22 @@ public class RegistrationController(
 
     private Task SendCodeAsync(string email, string code, CancellationToken cancellationToken) => emails.SendAsync(
         email,
-        "Finish your ChangeGuard registration",
+        "ChangeGuard kaydını tamamla",
         $"""
-        Use this code to choose a password and create your ChangeGuard account:
+        Şifreni belirleyip ChangeGuard hesabını oluşturmak için bu kodu kullan:
 
         {code}
 
-        It is valid for 24 hours. If you did not ask for an account, ignore this email.
+        Kod 24 saat geçerlidir. Hesap açmak istemediysen bu e-postayı dikkate alma.
         """,
         cancellationToken);
 
     private Task SendAccountExistsAsync(string email, CancellationToken cancellationToken) => emails.SendAsync(
         email,
-        "You already have a ChangeGuard account",
+        "Zaten bir ChangeGuard hesabın var",
         """
-        Someone tried to register this address, but it already has a ChangeGuard account.
-        If it was you, sign in with your password. Otherwise, ignore this email.
+        Bu adresle kaydolunmak istendi, ama adresin zaten bir ChangeGuard hesabı var.
+        Bunu sen yaptıysan şifrenle giriş yap; şifreni unuttuysan giriş ekranından yenile. Sen yapmadıysan bu e-postayı dikkate alma.
         """,
         cancellationToken);
 }

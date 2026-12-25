@@ -132,31 +132,31 @@ public class PasswordResetController(
 
     private Task SendCodeAsync(string email, string code, CancellationToken cancellationToken) => emails.SendAsync(
         email,
-        "Reset your ChangeGuard password",
+        "ChangeGuard şifreni yenile",
         $"""
-        Use this code to choose a new password for your ChangeGuard account:
+        ChangeGuard hesabına yeni bir şifre belirlemek için bu kodu kullan:
 
         {code}
 
-        It is valid for one hour. If you did not ask for it, ignore this email; your password stays the same.
+        Kod 1 saat geçerlidir. Bunu sen istemediysen bu e-postayı dikkate alma, şifren değişmez.
         """,
         cancellationToken);
 
     private Task SendNoAccountAsync(string email, CancellationToken cancellationToken) => emails.SendAsync(
         email,
-        "Your ChangeGuard password",
+        "ChangeGuard şifresi hakkında",
         """
-        Someone asked to reset the password of this address, but it has no ChangeGuard account.
-        If it was you, try another address or register. Otherwise, ignore this email.
+        Bu adresin şifresi yenilenmek istendi, ama bu adresin bir ChangeGuard hesabı yok.
+        Bunu sen istediysen başka bir adres dene veya hesap oluştur. Sen istemediysen bu e-postayı dikkate alma.
         """,
         cancellationToken);
 
     private Task SendChangedAsync(string email, CancellationToken cancellationToken) => emails.SendAsync(
         email,
-        "Your ChangeGuard password was changed",
+        "ChangeGuard şifren değişti",
         """
-        The password of your ChangeGuard account was just changed with a code from this mailbox.
-        If it was not you, someone else can read your emails: secure your mailbox first, then reset the password again.
+        ChangeGuard hesabının şifresi, bu posta kutusuna gelen bir kodla az önce değiştirildi.
+        Bunu sen yapmadıysan başka biri e-postalarını okuyabiliyor: önce posta kutunu güvene al, sonra şifreni yeniden yenile.
         """,
         cancellationToken);
 }

@@ -4,6 +4,7 @@ import type { Asset, Impact } from '../api'
 import { AssetForm, type AssetInput } from '../components/AssetForm'
 import { AssetPicker } from '../components/AssetPicker'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { FollowTeam } from '../components/FollowedTeams'
 import { AssetIcon } from '../components/Icon'
 import { ImpactPanel } from '../components/ImpactPanel'
 import { Neighbors } from '../components/Neighbors'
@@ -83,6 +84,7 @@ function Details({ asset, url, reload }: { asset: Asset; url: string; reload: ()
           <Link to={`/change-requests/new?asset=${asset.id}`} className="button primary">Bununla talep aç</Link>
         </div>
       </div>
+      <FollowTeam team={asset.ownerTeam} />
       {error && <ErrorMessage message={error} />}
 
       {mode === 'edit' && (

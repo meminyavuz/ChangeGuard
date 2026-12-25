@@ -26,7 +26,9 @@ beforeEach(() => {
   fetchMock.mockReset()
   // For everything that a test does not care about, such as the approvals of the listed requests.
   fetchMock.mockImplementation(async () => pageOf([]))
-  vi.stubGlobal('fetch', fetchMock)
+  // The number of unread notifications in the menu is asked for on every page.
+  vi.stubGlobal('fetch', (path: string, init: RequestInit) =>
+    path.startsWith('/api/notifications') ? Promise.resolve(json({}, 404)) : fetchMock(path, init))
 })
 
 afterEach(() => {

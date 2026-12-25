@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { QuickSearch } from './QuickSearch'
 
 /** The frame around every page of a signed-in user. */
-export function Shell({ decisionCount, children }: { decisionCount: number; children: ReactNode }) {
+export function Shell({ decisionCount, unreadCount, children }: { decisionCount: number; unreadCount: number; children: ReactNode }) {
   const { user, signOut } = useSession()
   const { pathname } = useLocation()
   const [searching, setSearching] = useState(false)
@@ -52,6 +52,10 @@ export function Shell({ decisionCount, children }: { decisionCount: number; chil
               {decisionCount > 0 && <span className="count">{decisionCount}</span>}
             </NavLink>
           )}
+          <NavLink to="/notifications">
+            <Icon name="bell" /> Bildirimler
+            {unreadCount > 0 && <span className="count">{unreadCount}</span>}
+          </NavLink>
         </nav>
         <Link to="/change-requests/new" className="button bright"><Icon name="plus" /> Yeni talep</Link>
         <div className="person">

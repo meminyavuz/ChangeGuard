@@ -201,6 +201,31 @@ public class NotificationTests(MessagingApiFactory factory) : IClassFixture<Mess
         Assert.Equal(HttpStatusCode.BadRequest, (await factory.CreateClientAs(Email("reader")).GetAsync(Url + query)).StatusCode);
 
     [Fact]
+    public async Task Several_notifications_can_be_marked_as_read_together()
+    {
+        var follower = await Follower("reader");
+        var other = await Follower("other-reader");
+        for (var i = 0; i < 3; i++)
+        {
+            await Publish("approval.started", Started(Guid.NewGuid(), Team));
+        }
+
+        var mine = (await WaitFor(follower, 3)).Items;
+        var theirs = (await WaitFor(other, 3)).Items;
+
+        Assert.Equal(HttpStatusCode.NoContent, await Mark(mine[0].Id, mine[1].Id, theirs[0].Id));
+
+        Assert.Equal([mine[2].Id], (await List(follower, "?unreadOnly=true")).Items.Select(n => n.Id));
+        Assert.Equal(3, (await List(other)).UnreadCount);
+        Assert.Equal(HttpStatusCode.BadRequest, await Mark());
+        Assert.Equal(
+            HttpStatusCode.BadRequest, await Mark([.. Enumerable.Range(0, 101).Select(_ => Guid.NewGuid())]));
+
+        async Task<HttpStatusCode> Mark(params Guid[] ids) =>
+            (await follower.PutAsJsonAsync($"{Url}/read", new { ids })).StatusCode;
+    }
+
+    [Fact]
     public async Task Missing_token_returns_unauthorized() =>
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(Url)).StatusCode);
 }

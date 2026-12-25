@@ -1,4 +1,4 @@
-import { ApiError, type Approval, type ChangeRequest } from './api'
+import { ApiError, type Approval, type ChangeRequest, type Notification } from './api'
 
 export const requestStatusNames = { Draft: 'Taslak', Submitted: 'Gönderildi', Cancelled: 'İptal edildi' }
 
@@ -55,6 +55,36 @@ export const assetProblem = (reason: unknown) => reason instanceof ApiError && r
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
 
 export const formatDate = (value: string) => dateFormat.format(new Date(value))
+
+const timeFormat = new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short' })
+
+export const formatTime = (value: string) => timeFormat.format(new Date(value))
+
+const dayFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'full' })
+
+/** "Bugün", "Dün" or the whole date. */
+export function formatDay(value: string) {
+  const day = new Date(value).toDateString()
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (day === new Date().toDateString()) return 'Bugün'
+  if (day === yesterday.toDateString()) return 'Dün'
+  return dayFormat.format(new Date(value))
+}
+
+const listFormat = new Intl.ListFormat('tr-TR')
+
+export function notificationText({ type, teams }: Notification) {
+  if (teams.length === 0) {
+    return { ApprovalStarted: 'Talep onaya sunuldu', ChangeApproved: 'Talebin onaylandı', ChangeRejected: 'Talebin reddedildi' }[type]
+  }
+  const affected = `${listFormat.format(teams)} ${teams.length > 1 ? 'ekiplerini' : 'ekibini'}`
+  return {
+    ApprovalStarted: `${affected} etkiliyor, onaya sunuldu`,
+    ChangeApproved: `${affected} etkileyen talep onaylandı`,
+    ChangeRejected: `${affected} etkileyen talep reddedildi`,
+  }[type]
+}
 
 const ageFormat = new Intl.RelativeTimeFormat('tr-TR', { numeric: 'auto' })
 
