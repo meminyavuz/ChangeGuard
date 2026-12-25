@@ -37,14 +37,19 @@ public record MissingAsset(Guid Id, string Name, string Type);
 
 public record MissingColumn(Guid AssetId, string AssetName, string Name);
 
+/// <param name="Count">How many teams or assets it is about. Null when it is about the change itself.</param>
+public record RiskReason(string Kind, int? Count, int Points);
+
 /// <summary>The impact as it was when the approval started. It never changes afterwards.</summary>
 /// <param name="MissingColumns">Null in approvals from before column changes existed.</param>
+/// <param name="Reasons">Why the score is what it is. Null in approvals from before the score existed.</param>
 public record ImpactSnapshot(
     int AffectedAssetCount,
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
     IReadOnlyList<MissingAsset> MissingAssets,
-    IReadOnlyList<MissingColumn>? MissingColumns = null);
+    IReadOnlyList<MissingColumn>? MissingColumns = null,
+    IReadOnlyList<RiskReason>? Reasons = null);
 
 public class Approval
 {
@@ -56,6 +61,10 @@ public class Approval
     public Guid RequesterId { get; private set; }
     public string RequesterEmail { get; private set; } = string.Empty;
     public RiskLevel Risk { get; private set; }
+
+    /// <summary>Null when something was missing, and in approvals from before the score existed.</summary>
+    public int? Score { get; private set; }
+
     public int RequiredApprovals { get; private set; }
     public int ApprovalCount { get; private set; }
     public ApprovalStatus Status { get; private set; }
@@ -72,7 +81,7 @@ public class Approval
 
     public Approval(
         Guid changeRequestId, string title, Guid requesterId, string requesterEmail,
-        RiskLevel risk, ImpactSnapshot impact, Guid startedById, string startedByEmail)
+        RiskLevel risk, int? score, ImpactSnapshot impact, Guid startedById, string startedByEmail)
     {
         Id = Guid.CreateVersion7();
         ChangeRequestId = changeRequestId;
@@ -80,6 +89,7 @@ public class Approval
         RequesterId = requesterId;
         RequesterEmail = requesterEmail;
         Risk = risk;
+        Score = score;
         RequiredApprovals = risk is RiskLevel.Low or RiskLevel.Medium ? 1 : 2;
         Status = ApprovalStatus.Pending;
         Impact = impact;

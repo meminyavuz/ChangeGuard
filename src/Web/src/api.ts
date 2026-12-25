@@ -203,8 +203,19 @@ export type NotificationPage = Page<Notification> & { unreadCount: number }
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
 
+export type RiskReason = {
+  kind: string
+  /** How many teams or assets it is about. */
+  count: number | null
+  points: number
+}
+
 export type Impact = {
   risk: 'Low' | 'Medium' | 'High' | 'Unknown'
+  /** Between 0 and 100. Missing when the catalog does not know everything, and in older approvals. */
+  score?: number | null
+  /** They add up to the score. */
+  reasons?: RiskReason[] | null
   affectedAssetCount: number
   affectedTeamCount: number
   /** Level 1 uses a changed asset directly, level 2 uses one of level 1, and so on. */
@@ -234,6 +245,7 @@ export type ApprovalSummary = {
   title: string
   requesterEmail: string
   risk: Impact['risk']
+  score?: number | null
   requiredApprovals: number
   approvalCount: number
   status: Approval['status']

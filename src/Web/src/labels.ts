@@ -1,4 +1,4 @@
-import { ApiError, type Approval, type ChangeRequest, type ColumnChange, type Notification } from './api'
+import { ApiError, type Approval, type ChangeRequest, type ColumnChange, type Impact, type Notification } from './api'
 
 export const requestStatusNames = { Draft: 'Taslak', Submitted: 'Gönderildi', Cancelled: 'İptal edildi' }
 
@@ -23,11 +23,24 @@ export function requestState(request: ChangeRequest, approval?: Pick<Approval, '
 
 export const riskNames = { Low: 'Düşük risk', Medium: 'Orta risk', High: 'Yüksek risk', Unknown: 'Risk bilinmiyor' }
 
-export const riskReasons = {
-  Low: 'Bir onay yeterli.',
-  Medium: 'Tek ekipte en fazla 5 varlık etkileniyor, bir onay yeterli.',
-  High: 'Birden fazla ekip veya 5 varlıktan fazlası etkileniyor, iki onay gerekir.',
-  Unknown: 'Katalogda artık olmayan bir varlığın veya kolonun etkisi bilinemediği için iki onay gerekir.',
+/** For example "70/100, Yüksek risk". */
+export const riskText = ({ risk, score }: Pick<Impact, 'risk' | 'score'>) =>
+  typeof score === 'number' ? `${score}/100, ${riskNames[risk]}` : riskNames[risk]
+
+export const neededApprovals = (risk: Impact['risk']) =>
+  risk === 'Low' || risk === 'Medium' ? 'Bir onay yeterli.' : 'İki onay gerekir.'
+
+/** Why there are points. A newer reason than this page knows is still shown, so that the points add up. */
+export function describeReason(kind: string, count: number | null) {
+  switch (kind) {
+    case 'AffectedTeams': return `${count} ekip etkileniyor`
+    case 'AffectedAssets': return `${count} varlık etkileniyor`
+    case 'WholeAsset': return 'Bir varlığın bütünü değişiyor'
+    case 'ColumnRemoved': return 'Bir kolon siliniyor veya adı değişiyor'
+    case 'ColumnTypeChanged': return 'Bir kolonun türü değişiyor'
+    case 'UnknownColumns': return `${count} varlığın hangi kolonları kullandığı belirsiz`
+    default: return 'Başka bir neden'
+  }
 }
 
 export const roleNames: Record<string, string> = { Admin: 'Yönetici', Approver: 'Onaylayıcı', User: 'Kullanıcı' }

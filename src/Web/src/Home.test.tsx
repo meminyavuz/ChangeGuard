@@ -16,7 +16,7 @@ const request = (id: string, changes: object = {}) => ({
 })
 
 const approval = (changeRequestId: string, changes: object = {}) => ({
-  changeRequestId, title: `Request ${changeRequestId}`, requesterEmail: 'ayse@example.com', risk: 'High',
+  changeRequestId, title: `Request ${changeRequestId}`, requesterEmail: 'ayse@example.com', risk: 'High', score: 70,
   requiredApprovals: 2, approvalCount: 1, status: 'Pending', startedAt: '2026-12-24T11:00:00Z', ...changes,
 })
 
@@ -155,7 +155,7 @@ test('home page lists what the user has to do', async () => {
   open('/', approver)
 
   const tasks = within(await screen.findByRole('region', { name: 'Senden beklenenler' }))
-  expect((await tasks.findByRole('link', { name: /Request 7.*Yüksek risk.*Karar ver/ })).getAttribute('href')).toBe('/change-requests/7')
+  expect((await tasks.findByRole('link', { name: /Request 7.*70\/100, Yüksek risk.*Karar ver/ })).getAttribute('href')).toBe('/change-requests/7')
   expect(await tasks.findByRole('link', { name: /Request 3.*Onayı başlat/ })).toBeTruthy()
   expect(tasks.getByRole('link', { name: /Request 5.*henüz varlık yok.*Devam et/ })).toBeTruthy()
   expect(tasks.getAllByRole('link')).toHaveLength(3)
@@ -204,7 +204,7 @@ test('list is filtered and shows the state of the approval', async () => {
   open('/change-requests', user)
 
   expect(await screen.findByText('Onay bekliyor')).toBeTruthy()
-  expect(screen.getByText('Yüksek risk')).toBeTruthy()
+  expect(screen.getByText('70/100, Yüksek risk')).toBeTruthy()
   expect(screen.getByText('Onay başlatılmadı')).toBeTruthy()
 
   await userEvent.click(screen.getByRole('button', { name: 'Taslak' }))

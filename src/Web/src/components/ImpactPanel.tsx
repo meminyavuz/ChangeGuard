@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { ChangedAsset, Impact } from '../api'
-import { assetTypeName, riskNames, riskReasons } from '../labels'
+import { assetTypeName, riskNames } from '../labels'
 import { ColumnReasons } from './ColumnReasons'
 import { ImpactMap, MapLimit } from './ImpactMap'
+import { RiskScore } from './RiskScore'
 
 type Props = { impact: Impact; changed: ChangedAsset[]; title: string }
 
@@ -36,7 +37,7 @@ export function ImpactPanel({ impact, changed, title }: Props) {
       {affectedAssetCount === 0
         ? <p>Katalogda etkilenen varlık yok. Kataloğa yazılmamış bağlantılar burada görünmez.</p>
         : <p>{affectedAssetCount} varlık ve {impact.affectedTeamCount} ekip etkilenir.</p>}
-      <p className="muted">{riskReasons[impact.risk]}</p>
+      <RiskScore impact={impact} />
       {affectedAssetCount > 0 && (canBeMap && asMap
         ? <ImpactMap changed={changed} affected={affectedAssets} />
         : <ImpactList affected={affectedAssets} changed={changed} />)}

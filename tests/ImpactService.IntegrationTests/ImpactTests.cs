@@ -84,7 +84,8 @@ public class ImpactTests(ImpactApiFactory factory) : IClassFixture<ImpactApiFact
     [Theory]
     [InlineData(0, 0, "Low")]
     [InlineData(1, 0, "Medium")]
-    [InlineData(5, 0, "Medium")]
+    [InlineData(3, 0, "Medium")]
+    [InlineData(4, 0, "High")]
     [InlineData(6, 0, "High")]
     [InlineData(1, 1, "High")]
     public async Task Risk_depends_on_affected_assets_and_teams(int sales, int finance, string risk)

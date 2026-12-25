@@ -39,7 +39,9 @@ public class FakeServices : HttpMessageHandler
     public Guid AddChangeRequest(params Guid[] assetIds) =>
         AddColumnRequest([.. assetIds.Select(a => (a, Array.Empty<string>()))]);
 
-    public Guid AddColumnRequest(params (Guid Asset, string[] Columns)[] assets)
+    public Guid AddColumnRequest(params (Guid Asset, string[] Columns)[] assets) => AddColumnRequest("Delete", assets);
+
+    public Guid AddColumnRequest(string kind, params (Guid Asset, string[] Columns)[] assets)
     {
         var id = Guid.NewGuid();
         _changeRequests[id] = [.. assets.Select(a =>
@@ -48,7 +50,7 @@ public class FakeServices : HttpMessageHandler
             return new
             {
                 asset.Id, asset.Name, asset.Type,
-                columnChanges = a.Columns.Select(name => new { name, dataType = "text", kind = "Delete" })
+                columnChanges = a.Columns.Select(name => new { name, dataType = "text", kind })
             };
         })];
         return id;
@@ -62,9 +64,12 @@ public class FakeServices : HttpMessageHandler
     }
 
     /// <summary>Adds a user of a table that uses only these columns.</summary>
-    public Guid AddColumnUser(string name, Guid table, params string[] columns)
+    public Guid AddColumnUser(string name, Guid table, params string[] columns) =>
+        AddColumnUserOf("Sales", name, table, columns);
+
+    public Guid AddColumnUserOf(string ownerTeam, string name, Guid table, params string[] columns)
     {
-        var id = AddAsset(name, uses: table);
+        var id = AddAsset(name, ownerTeam, table);
         _knownColumns[(id, table)] = columns;
         return id;
     }

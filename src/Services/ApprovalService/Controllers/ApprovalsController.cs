@@ -27,6 +27,7 @@ public record ApprovalResponse(
     Guid RequesterId,
     string RequesterEmail,
     RiskLevel Risk,
+    int? Score,
     int RequiredApprovals,
     int ApprovalCount,
     ApprovalStatus Status,
@@ -39,7 +40,8 @@ public record ApprovalResponse(
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
     IReadOnlyList<MissingAsset> MissingAssets,
-    IReadOnlyList<MissingColumn>? MissingColumns);
+    IReadOnlyList<MissingColumn>? MissingColumns,
+    IReadOnlyList<RiskReason>? Reasons);
 
 /// <param name="Status">An <see cref="ApprovalStatus"/>, "NotStarted" or "Cancelled".</param>
 public record ApprovalStatusResponse(string Status);
@@ -49,6 +51,7 @@ public record ApprovalSummaryResponse(
     string Title,
     string RequesterEmail,
     RiskLevel Risk,
+    int? Score,
     int RequiredApprovals,
     int ApprovalCount,
     ApprovalStatus Status,
@@ -101,8 +104,8 @@ public class ApprovalsController(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(a => new ApprovalSummaryResponse(
-                a.ChangeRequestId, a.Title, a.RequesterEmail, a.Risk, a.RequiredApprovals, a.ApprovalCount, a.Status,
-                a.StartedAt))
+                a.ChangeRequestId, a.Title, a.RequesterEmail, a.Risk, a.Score, a.RequiredApprovals, a.ApprovalCount,
+                a.Status, a.StartedAt))
             .ToListAsync();
 
         return new ApprovalPageResponse(items, page, pageSize, totalCount);
@@ -177,14 +180,14 @@ public class ApprovalsController(
                 return AlreadyStarted();
             }
 
-            if (await impacts.AnalyzeAsync(changeRequestId, accessToken, cancellationToken) is not var (risk, impact))
+            if (await impacts.AnalyzeAsync(changeRequestId, accessToken, cancellationToken) is not var (risk, score, impact))
             {
                 return NotFound();
             }
 
             var approval = new Approval(
                 changeRequestId, changeRequest.Title, changeRequest.OwnerId, changeRequest.OwnerEmail,
-                risk, impact, UserId, UserEmail);
+                risk, score, impact, UserId, UserEmail);
             db.Approvals.Add(approval);
             db.AddEvent("approval.started", User.ToEventActor(), new ApprovalStarted(
                 changeRequestId, approval.Title, approval.RequesterId, approval.Risk, approval.AffectedTeams));
@@ -286,11 +289,11 @@ public class ApprovalsController(
         Problem(statusCode: StatusCodes.Status409Conflict, detail: detail);
 
     private static ApprovalResponse ToResponse(Approval a) => new(
-        a.ChangeRequestId, a.Title, a.RequesterId, a.RequesterEmail, a.Risk, a.RequiredApprovals, a.ApprovalCount, a.Status,
-        a.StartedById, a.StartedByEmail, a.StartedAt, a.CompletedAt,
+        a.ChangeRequestId, a.Title, a.RequesterId, a.RequesterEmail, a.Risk, a.Score, a.RequiredApprovals, a.ApprovalCount,
+        a.Status, a.StartedById, a.StartedByEmail, a.StartedAt, a.CompletedAt,
         [.. a.Decisions
             .OrderBy(d => d.DecidedAt)
             .Select(d => new DecisionResponse(d.ApproverId, d.ApproverEmail, d.Outcome, d.Comment, d.DecidedAt))],
         a.Impact.AffectedAssetCount, a.Impact.AffectedTeamCount, a.Impact.AffectedAssets, a.Impact.MissingAssets,
-        a.Impact.MissingColumns);
+        a.Impact.MissingColumns, a.Impact.Reasons);
 }

@@ -14,10 +14,12 @@ public class StartApprovalTests(ApprovalApiFactory factory) : IClassFixture<Appr
     private record MissingColumn(Guid AssetId, string AssetName, string Name);
     private record AffectedAsset(string Name, string Type, string OwnerTeam, int Level, Guid[] Uses, ColumnUsage[] ColumnUsages);
     private record MissingAsset(string Name, string Type);
+    private record Reason(string Kind, int? Count, int Points);
     private record ApprovalResponse(
         Guid ChangeRequestId, string Title, string RequesterEmail, string Risk, int RequiredApprovals, string Status,
         string StartedByEmail, DateTimeOffset StartedAt, int AffectedAssetCount, int AffectedTeamCount,
-        AffectedAsset[] AffectedAssets, MissingAsset[] MissingAssets, MissingColumn[] MissingColumns);
+        AffectedAsset[] AffectedAssets, MissingAsset[] MissingAssets, MissingColumn[] MissingColumns,
+        int? Score, Reason[] Reasons);
 
     private static string Url(Guid id) => $"/api/change-requests/{id}/approval";
 
@@ -43,6 +45,8 @@ public class StartApprovalTests(ApprovalApiFactory factory) : IClassFixture<Appr
             (approval.ChangeRequestId, approval.Title, approval.RequesterEmail, approval.StartedByEmail));
         Assert.Equal(("High", "Pending", 1, 1),
             (approval.Risk, approval.Status, approval.AffectedAssetCount, approval.AffectedTeamCount));
+        Assert.Equal(70, approval.Score);
+        Assert.Equal([new Reason("AffectedTeams", 2, 30), new Reason("ColumnRemoved", null, 20)], approval.Reasons);
         var affected = Assert.Single(approval.AffectedAssets);
         Assert.Equal(new AffectedAsset("Billing", "Service", "Finance", 1, [], []), affected with { Uses = [], ColumnUsages = [] });
         Assert.Equal([FakeServices.ChangedAsset], affected.Uses);
@@ -193,7 +197,7 @@ public class StartApprovalTests(ApprovalApiFactory factory) : IClassFixture<Appr
 
 public class ApprovalListTests(ApprovalApiFactory factory) : IClassFixture<ApprovalApiFactory>
 {
-    private record ApprovalSummary(Guid ChangeRequestId, string Risk, string Status);
+    private record ApprovalSummary(Guid ChangeRequestId, string Risk, int? Score, string Status);
     private record PageResponse(ApprovalSummary[] Items, int Page, int PageSize, int TotalCount);
 
     [Fact]
@@ -212,6 +216,7 @@ public class ApprovalListTests(ApprovalApiFactory factory) : IClassFixture<Appro
         var secondPage = (await client.GetFromJsonAsync<PageResponse>("/api/approvals?page=2&pageSize=2"))!;
 
         Assert.Equal(ids, all.Items.Select(a => a.ChangeRequestId));
+        Assert.All(all.Items, a => Assert.Equal(70, a.Score));
         Assert.Equal((1, 20, 3), (all.Page, all.PageSize, all.TotalCount));
         Assert.Equal([ids[2]], secondPage.Items.Select(a => a.ChangeRequestId));
         foreach (var query in new[] { "status=Lost", "page=0", "pageSize=101" })

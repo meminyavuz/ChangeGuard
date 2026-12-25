@@ -192,6 +192,23 @@ test('impact tells which column is the reason and who is unsure', async () => {
   expect(button('Kolonları seç: Customers')).toBeNull()
 })
 
+test('score is shown with the reasons that add up to it', async () => {
+  serve({
+    [`GET ${Url}`]: () => json(request()),
+    [`GET ${Url}/impact`]: () => json({ ...impact, score: 50, reasons: [
+      { kind: 'AffectedTeams', count: 2, points: 30 }, { kind: 'ColumnRemoved', count: null, points: 15 }, { kind: 'Newer', count: 1, points: 5 },
+    ] }),
+  })
+  open('/change-requests/42', owner)
+
+  const reasons = within(await screen.findByRole('list', { name: 'Puanın nedenleri' })).getAllByRole('listitem')
+  expect(reasons.map((reason) => reason.textContent)).toEqual([
+    '2 ekip etkileniyor +30', 'Bir kolon siliniyor veya adı değişiyor +15', 'Başka bir neden +5',
+  ])
+  expect(screen.getByText('50')).toBeTruthy()
+  expect(screen.getByText(/İki onay gerekir/)).toBeTruthy()
+})
+
 test('deleted asset makes the unknown risk understandable', async () => {
   serve({
     [`GET ${Url}`]: () => json(request()),
@@ -203,6 +220,7 @@ test('deleted asset makes the unknown risk understandable', async () => {
 
   expect(await screen.findByText('Risk bilinmiyor')).toBeTruthy()
   expect(screen.getByText(/Customers artık katalogda yok/)).toBeTruthy()
+  expect(screen.getByText(/puan verilmedi. İki onay gerekir/)).toBeTruthy()
 })
 
 test('analysis that fails is not shown as harmless', async () => {

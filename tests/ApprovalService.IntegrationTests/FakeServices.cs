@@ -50,6 +50,8 @@ public class FakeServices : HttpMessageHandler
     {
         changeRequestId = id,
         risk,
+        score = 70,
+        reasons = new[] { new { kind = "AffectedTeams", count = (int?)2, points = 30 }, new { kind = "ColumnRemoved", count = (int?)null, points = 20 } },
         affectedAssetCount = 1,
         affectedTeamCount = 1,
         affectedAssets = new[]

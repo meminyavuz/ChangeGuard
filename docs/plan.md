@@ -48,7 +48,7 @@ Adımlar (her birinin tasarımı ayrıca onaylanır):
 
 - **Soru:** `GET /api/change-requests/{id}/impact`. Talepteki varlıkları doğrudan veya dolaylı kullanan bütün varlıkları, kaçıncı katta olduklarını ve risk seviyesini döner.
 - **Zincir:** Servis, Katalog'a kat kat "bunları kim kullanıyor?" diye toplu sorar. Her varlığa bir kez bakar, döngüler sorun olmaz.
-- **Risk:** Etkilenen yoksa Düşük. En fazla 5 varlık ve hepsi tek ekipteyse Orta. 5'ten fazla varlık veya birden fazla ekip varsa Yüksek. Seçilen bir varlık Katalog'dan silinmişse ve sonuç zaten Yüksek değilse Belirsiz.
+- **Risk (ilk sürüm, Adım 56 ile puana dönüştü):** Etkilenen yoksa Düşük. En fazla 5 varlık ve hepsi tek ekipteyse Orta. 5'ten fazla varlık veya birden fazla ekip varsa Yüksek. Seçilen bir varlık Katalog'dan silinmişse ve sonuç zaten Yüksek değilse Belirsiz.
 - **Sonuç saklanmaz**, her istekte hesaplanır; servisin veritabanı yoktur. Onaylayanın gördüğü sonucu saklamak Onay servisinde konuşulacak.
 - **Yetki:** Sorular kullanıcının token'ıyla sorulur; talebi göremeyen analizini de göremez. Bir servis cevap vermezse eksik sonuç yerine 503 döner.
 
@@ -167,6 +167,17 @@ Amaç, "bu tablo etkileniyor" yerine "bu kolonu şunlar kullanıyor" diyebilmek 
 
 - **Talep:** Tabloda hangi kolonun silineceği, adının veya türünün değişeceği seçilir. Seçilmezse bütün tablo değişiyor sayılır.
 - **Etki:** Kolonu kullandığı bilinenler ve ne kullandığı bilinmeyenler etkilenir, yalnızca başka kolonları kullananlar listeye girmez. Sonraki adımlar varlık düzeyindedir.
+- **Puan:** 0-100 arası, nedenlerinin toplamıdır. Olasılık değildir, puanlar başlangıç önerisidir ve kullanımla ayarlanabilir.
+
+| Neden | Puan |
+|---|---|
+| Etkilenen ekip | 1 ekip 10, 2 ekip 30, 3 ve üstü 40 |
+| Etkilenen her varlık | 5, en fazla 30 |
+| Silme, ad değişikliği veya varlığın bütünü | 20 |
+| Yalnızca tür değişikliği | 10 |
+| Kolon kullanımı belirsiz olan varsa | 10 |
+
+  0 Düşük, 1-49 Orta (1 onay), 50 ve üstü Yüksek (2 onay). Katalogda olmayan varlık veya kolon varsa puan verilmez.
 - **Kanıt:** Bir kolon için üç cevap vardır: kullanılıyor, bilinmiyor, bilinen kullanan yok. Bilinmeyen hiçbir zaman "kullanılmıyor" sayılmaz.
 - **Gizlilik:** Ekip betiği kendi ortamında çalıştırır. ChangeGuard'a yalnızca adlar gelir, veri ve veritabanı şifresi gelmez.
 

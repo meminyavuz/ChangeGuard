@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { ErrorMessage } from '../components/ErrorMessage'
 import type { Decisions } from '../hooks'
-import { formatAge, riskNames } from '../labels'
+import { formatAge, riskText } from '../labels'
 import { useSession } from '../session'
 
 export function ApprovalsPage({ decisions }: { decisions: Decisions }) {
@@ -20,7 +20,7 @@ export function ApprovalsPage({ decisions }: { decisions: Decisions }) {
       <ul className="cards">
         {items?.map((item) => (
           <li key={item.changeRequestId} className={`panel risk-${item.risk.toLowerCase()}`}>
-            <span className={`badge risk-${item.risk.toLowerCase()}`}>{riskNames[item.risk]}</span>
+            <span className={`badge risk-${item.risk.toLowerCase()}`}>{riskText(item)}</span>
             <h2>{item.title}</h2>
             <p className="muted">{item.requesterEmail}, {formatAge(item.startedAt)}</p>
             <p>{item.approvalCount} / {item.requiredApprovals} onay</p>

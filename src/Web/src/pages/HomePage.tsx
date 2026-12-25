@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { ImpactExplorer } from '../components/ImpactExplorer'
 import { RequestTrack } from '../components/RequestTrack'
 import { useApprovals, useLoad, type Decisions } from '../hooks'
-import { formatAge, requestState, riskNames } from '../labels'
+import { formatAge, requestState, riskText } from '../labels'
 
 type Task = { key: string; to: string; title: string; detail: string; action: string; tone: string }
 
@@ -20,7 +20,7 @@ export function HomePage({ decisions }: { decisions: Decisions }) {
   const tasks: Task[] = [
     ...(decisions.items ?? []).map((item): Task => ({
       key: `decide ${item.changeRequestId}`, to: `/change-requests/${item.changeRequestId}`, title: item.title,
-      detail: `${riskNames[item.risk]}, ${item.requesterEmail} ${formatAge(item.startedAt)} onaya sundu`,
+      detail: `${riskText(item)}, ${item.requesterEmail} ${formatAge(item.startedAt)} onaya sundu`,
       action: 'Karar ver', tone: `risk-${item.risk.toLowerCase()}`,
     })),
     ...(approvals.byRequest ? submitted.data?.items ?? [] : [])

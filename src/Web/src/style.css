@@ -411,6 +411,17 @@ fieldset small { display: block; }
 .reasons .muted { font-weight: 400; }
 .reasons .unsure { color: var(--warning); }
 .panel .node.unsure { border-style: dashed; border-color: var(--warning); }
+.score { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.6rem; padding: 1rem 1.2rem; border-radius: 8px; background: color-mix(in srgb, var(--risk) 7%, var(--surface)); }
+.score p { margin: 0; }
+.points strong { color: var(--risk); font-size: 2.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.score-detail { flex: 1 1 18rem; display: grid; gap: 0.6rem; min-width: 0; }
+.score-bar { display: flex; height: 0.6rem; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--risk) 18%, var(--surface)); }
+.score-bar span { background: var(--risk); }
+.score-bar span + span { border-left: 2px solid var(--surface); }
+.score ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.2rem 2rem; margin: 0; padding: 0; list-style: none; }
+.score li { display: flex; justify-content: space-between; gap: 1rem; }
+.score li strong { flex: none; font-variant-numeric: tabular-nums; }
+.score .score-detail > .muted { font-size: 0.875rem; }
 
 @media (max-width: 52rem) {
   .import-rows li > input { width: 100%; }

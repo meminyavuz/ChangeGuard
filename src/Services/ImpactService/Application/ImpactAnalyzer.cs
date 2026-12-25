@@ -23,8 +23,11 @@ public record MissingAsset(Guid Id, string Name, string Type);
 
 public record MissingColumn(Guid AssetId, string AssetName, string Name);
 
+/// <param name="Score">Null when something is missing.</param>
 public record Impact(
     RiskLevel Risk,
+    int? Score,
+    IReadOnlyList<RiskReason> Reasons,
     int AffectedAssetCount,
     int AffectedTeamCount,
     IReadOnlyList<AffectedAsset> AffectedAssets,
@@ -53,6 +56,7 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
             var found = await FindAffectedAsync([.. changeRequest.Assets.Select(a => a.Id)], columns, accessToken, token);
             return ToImpact(
                 found.Affected,
+                MostDangerous(changeRequest.Assets),
                 [.. changeRequest.Assets
                     .Where(a => found.MissingIds.Contains(a.Id))
                     .Select(a => new MissingAsset(a.Id, a.Name, a.Type))],
@@ -66,8 +70,13 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
         LimitTimeAsync(async token =>
         {
             var found = await FindAffectedAsync([assetId], new Dictionary<Guid, string[]>(), accessToken, token);
-            return found.MissingIds.Contains(assetId) ? null : ToImpact(found.Affected, [], []);
+            return found.MissingIds.Contains(assetId) ? null : ToImpact(found.Affected, RiskReasonKind.WholeAsset, [], []);
         }, cancellationToken);
+
+    private static RiskReasonKind MostDangerous(IReadOnlyList<ChangeRequestAsset> assets) =>
+        assets.Any(a => a.ColumnChanges.Count == 0) ? RiskReasonKind.WholeAsset
+        : assets.All(a => a.ColumnChanges.All(c => c.Kind == "ChangeType")) ? RiskReasonKind.ColumnTypeChanged
+        : RiskReasonKind.ColumnRemoved;
 
     private async Task<Impact?> LimitTimeAsync(
         Func<CancellationToken, Task<Impact?>> analyze, CancellationToken cancellationToken)
@@ -146,12 +155,20 @@ public class ImpactAnalyzer(ChangeRequestClient changeRequests, CatalogClient ca
     }
 
     private static Impact ToImpact(
-        List<AffectedAsset> affected, List<MissingAsset> missingAssets, List<MissingColumn> missingColumns)
+        List<AffectedAsset> affected,
+        RiskReasonKind change,
+        List<MissingAsset> missingAssets,
+        List<MissingColumn> missingColumns)
     {
         var teamCount = affected.Select(a => a.OwnerTeam).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        var uncertainCount = affected.Count(a => a.ColumnUsages.Any(u => u.Unknown));
+        var risk = Risk.Evaluate(
+            affected.Count, teamCount, uncertainCount, change, missingAssets.Count + missingColumns.Count > 0);
 
         return new Impact(
-            Risk.Evaluate(affected.Count, teamCount, missingAssets.Count + missingColumns.Count > 0),
+            risk.Level,
+            risk.Score,
+            risk.Reasons,
             affected.Count,
             teamCount,
             [.. affected.OrderBy(a => a.Level).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ThenBy(a => a.Id)],

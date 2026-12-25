@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { Pager } from '../components/Pager'
 import { SearchField } from '../components/SearchField'
 import { useApprovals, useLoad } from '../hooks'
-import { formatDate, requestState, requestStatusNames, riskNames } from '../labels'
+import { formatDate, requestState, requestStatusNames, riskText } from '../labels'
 
 const PageSize = 20
 const statuses = Object.entries(requestStatusNames)
@@ -84,7 +84,7 @@ function List({ list, approvals, filtered, onPage }: ListProps) {
                 <tr key={item.id}>
                   <td><Link to={`/change-requests/${item.id}`}>{item.title}</Link></td>
                   <td><span className={`badge ${state.key}`}>{state.label}</span></td>
-                  <td>{approval ? <span className={`badge risk-${approval.risk.toLowerCase()}`}>{riskNames[approval.risk]}</span> : '—'}</td>
+                  <td>{approval ? <span className={`badge risk-${approval.risk.toLowerCase()}`}>{riskText(approval)}</span> : '—'}</td>
                   <td>{item.ownerEmail}</td>
                   <td>{item.assets.map((asset) => asset.name).join(', ') || '—'}</td>
                   <td><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></td>
