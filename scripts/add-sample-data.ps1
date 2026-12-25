@@ -5,6 +5,7 @@ Adds a sample shop to the local catalog, so that the web app has something to sh
 
 Asks for the sign-in of an admin and of a second user, who becomes an approver, because nobody
 can approve their own change request. It can run again; what already exists is kept.
+docs/demo.md shows what to try with it.
 #>
 param(
     [string]$Gateway = "http://localhost:5250",
@@ -19,7 +20,7 @@ function Send-Request([string]$Method, [string]$Path, $Body, [string]$Token) {
     if ($Token) { $options.Headers.Authorization = "Bearer $Token" }
     if ($Body) {
         $options.ContentType = "application/json; charset=utf-8"
-        $options.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Compress))
+        $options.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Compress -Depth 10))
     }
     return Invoke-RestMethod @options
 }
@@ -71,4 +72,57 @@ $invoiceTable = Add-Asset "Fatura tablosu" "Table" "Finans"
 $invoiceReport = Add-Asset "Fatura raporu" "Report" "Finans"
 Add-Dependency $invoiceReport $invoiceTable
 
-Write-Host "Done. $($Approver.UserName) is an approver now; sign in again to use it."
+# The database "magaza", as docs/import.md imports one: tables with columns, and who uses which column.
+function New-Table([string]$Name, [string]$OwnerTeam, [string[]]$Columns, [string]$Type = "Table") {
+    $list = @($Columns | ForEach-Object { $column, $dataType = $_ -split ":"; @{ name = $column; dataType = $dataType } })
+    return @{ schema = "public"; name = $Name; type = $Type; ownerTeam = $OwnerTeam; columns = $list }
+}
+
+function New-Usage([string]$User, [string]$Table, [string[]]$Columns, [bool]$Unknown = $false) {
+    return @{ user = $User; schema = "public"; name = $Table; columns = @($Columns); unknown = $Unknown }
+}
+
+function New-Link([string]$From, [string]$To, [string[]]$Columns) {
+    return @{ schema = "public"; name = $From; usesSchema = "public"; usesName = $To; columns = @($Columns) }
+}
+
+Send-Request "Post" "schema-imports" @{
+    database  = "magaza"
+    relations = @(
+        (New-Table "Customers" "Müşteri" @("Id:uuid", "Name:text", "Email:text", "Phone:text", "Fax:text")),
+        (New-Table "Orders" "Satış" @("Id:uuid", "CustomerId:uuid", "Total:numeric(10,2)", "Note:text")),
+        (New-Table "customer_invoices" "Finans" @("Email:text", "Total:numeric(10,2)") "View")
+    )
+    usages    = @(
+        (New-Link "Orders" "Customers" @("Id")),
+        (New-Link "customer_invoices" "Customers" @("Id", "Email")),
+        (New-Link "customer_invoices" "Orders" @("CustomerId", "Total"))
+    )
+} $adminToken | Out-Null
+
+$campaignService = Add-Asset "Kampanya servisi" "Service" "Pazarlama"
+$supportPanel = Add-Asset "Destek paneli" "Application" "Destek"
+Send-Request "Post" "usage-imports" @{
+    database = "magaza"
+    since    = [DateTime]::UtcNow.AddDays(-30).ToString("o")
+    takenAt  = [DateTime]::UtcNow.AddDays(-3).ToString("o")
+    usages   = @(
+        (New-Usage "order_service" "Customers" @("Id", "Email")),
+        (New-Usage "order_service" "Orders" @("Id", "CustomerId", "Total")),
+        (New-Usage "campaign_service" "Customers" @("Id", "Name", "Phone")),
+        # Like "SELECT * FROM Orders": nobody knows which columns it needs.
+        (New-Usage "support_panel" "Orders" @("Id") $true)
+    )
+    users    = @(
+        @{ name = "order_service"; assetId = $orderService },
+        @{ name = "campaign_service"; assetId = $campaignService },
+        @{ name = "support_panel"; assetId = $supportPanel }
+    )
+} $adminToken | Out-Null
+
+$mobileApp = Add-Asset "Mobil uygulama" "Application" "Mobil"
+$invoiceView = Add-Asset "magaza.customer_invoices" "View" "Finans"
+Add-Dependency $mobileApp $orderService
+Add-Dependency $invoiceReport $invoiceView
+
+Write-Host "Done. $($Approver.UserName) is an approver now; sign in again to use it. What to try: docs/demo.md"

@@ -37,7 +37,7 @@ docker compose up -d --wait                                 # veritabanı, Rabbi
 docker compose --profile apps up -d --build --wait         # hepsi ve bütün servisler, http://localhost:5250
 docker compose --profile apps stop                         # hepsini durdurur, veriler kalır
 powershell -ExecutionPolicy Bypass -File scripts/setup-databases.ps1   # ilk kurulumda, her yeni migration ve messaging değişikliği sonrasında, servisler kapalıyken
-powershell -ExecutionPolicy Bypass -File scripts/add-sample-data.ps1   # isteğe bağlı örnek katalog; Admin ve ikinci kullanıcının şifresini sorar, kullanıcı çalıştırır
+powershell -ExecutionPolicy Bypass -File scripts/add-sample-data.ps1   # isteğe bağlı örnek katalog, denemesi docs/demo.md içinde; Admin ve ikinci kullanıcının şifresini sorar, kullanıcı çalıştırır
 dotnet build
 dotnet test
 dotnet run --project src/Services/IdentityService --launch-profile http   # http://localhost:5243
