@@ -1,0 +1,44 @@
+# Example for the repository of a team. Copy it to .github/workflows/changeguard-pull-request.yml,
+# and copy scripts/changeguard.sh and scripts/changeguard.jq from ChangeGuard to the same paths. See docs/ci.md.
+name: ChangeGuard pull request
+
+on:
+  pull_request:
+    # Without "paths", so that the comment is also updated when the last SQL file leaves the pull request.
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# A newer commit replaces the check of the older one, so two runs never write a comment at the same time.
+concurrency:
+  group: changeguard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  comment:
+    # Pull requests from forks do not get the secret.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The common ancestor with the target branch is needed to find the changed files.
+          fetch-depth: 0
+
+      - name: Comment what the changed SQL files affect
+        run: |
+          git diff -z --name-only --diff-filter=d "$BASE...HEAD" -- '*.sql' ':!*.down.sql' > "$RUNNER_TEMP/files"
+          mapfile -d '' files < "$RUNNER_TEMP/files"
+          bash scripts/changeguard.sh comment "$DATABASE" "${files[@]}"
+        env:
+          # The name under which the tables were imported into the catalog.
+          DATABASE: shop
+          BASE: ${{ github.event.pull_request.base.sha }}
+          CHANGEGUARD_URL: ${{ vars.CHANGEGUARD_URL }}
+          # A machine account of its own, which can only read the impact: branches can change this file.
+          CHANGEGUARD_CLIENT_ID: ${{ vars.CHANGEGUARD_PR_CLIENT_ID }}
+          CHANGEGUARD_CLIENT_SECRET: ${{ secrets.CHANGEGUARD_PR_CLIENT_SECRET }}
+          GITHUB_TOKEN: ${{ github.token }}

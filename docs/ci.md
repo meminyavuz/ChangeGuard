@@ -30,9 +30,25 @@ Bir listedir. Her varlık için:
 
 Listeye yazılmayan bir bağlantıyı ChangeGuard bilemez. Kod yeni bir sistemi kullanmaya başlayınca bu dosya da aynı PR'da güncellenmelidir.
 
+## PR'a otomatik yorum
+
+Geliştirici PR açınca değişen SQL dosyalarının neyi etkilediği, puanı ve nedenleriyle PR'ın altına yazılır. Yeni commit gelince aynı yorum güncellenir. PR'ı durdurmaz, yalnızca bilgi verir.
+
+1. **Ayrı makine hesabı:** Yalnızca `impact:read` izniyle açılır. Dal açabilen herkes CI dosyasını da değiştirebildiği için burada daha yetkili bir hesap kullanılmaz.
+2. **Dosyalar:** `scripts/changeguard.sh` ve `scripts/changeguard.jq` aynı yere, `docs/examples/changeguard-pull-request-workflow.yml` ise `.github/workflows/changeguard-pull-request.yml` olarak kopyalanır.
+3. **Ayarlar:** `CHANGEGUARD_URL` ve `CHANGEGUARD_PR_CLIENT_ID` değişken, `CHANGEGUARD_PR_CLIENT_SECRET` gizli değer olarak eklenir. Dosyadaki `DATABASE` yerine tabloların kataloğa alındığı ad yazılır.
+
+**Neyi okur?** PostgreSQL dosyalarında tablo ve view silme, adını veya şemasını değiştirme; kolon silme, adını veya türünü değiştirme. SQL dosyası makineden çıkmaz, ChangeGuard'a yalnızca adlar gider. Entity Framework kullanan ekip, migration'ın SQL'ini de repoya eklemelidir: `dotnet ef migrations script <önceki> <yeni> --output dosya.sql`.
+
+**Okuyamadığı komutu yorumda gösterir** ve sonuç zaten yüksek değilse riski "bilinmiyor" yapar. Örnek: çalışırken oluşturulan komut (`EXECUTE`), `DROP SCHEMA`, başka veritabanlarının yazımı.
+
+**Herkese açık repoda** yalnızca puan ve sayılar yazılır, etkilenen servis ve ekiplerin adları yazılmaz. Yazılması için `CHANGEGUARD_SHOW_NAMES: "true"` eklenir.
+
+Bakmadıkları: `NOT NULL` ve varsayılan değer gibi kurallar, fonksiyonlar, geri alma dosyaları (`*.down.sql`), silinen SQL dosyaları ve fork'tan gelen PR'lar.
+
 ## Bir değişikliğin etkisini sormak
 
-`impact:read` izni olan makine, talep açmadan tablo ve kolon adıyla etkiyi sorar. Betik bunu henüz yapmaz, istek doğrudan atılır:
+`impact:read` izni olan makine, talep açmadan tablo ve kolon adıyla etkiyi sorar. PR yorumu bunu kendisi yapar. Başka bir programdan doğrudan da sorulabilir:
 
 ```json
 POST /api/impact-checks
@@ -57,6 +73,7 @@ Bu izin, etkilenen varlıkların ve ekiplerin adlarını okumaya yeter. Cevabı 
 |---|---|---|
 | `changeguard.sh sync [dosya]` | Dosyadaki her varlığı gönderir | Bir varlık reddedilirse (diğerleri yine gönderilir). Katalogda olmayan bağlantıda yalnızca uyarır |
 | `changeguard.sh check <talep no>` | Onay durumunu sorar | Durum `Approved` değilse veya cevap alınamazsa |
+| `changeguard.sh comment <veritabanı> [dosya...]` | SQL dosyalarının etkisini PR'a yorum olarak yazar | Etki hesaplanamazsa veya yorum yazılamazsa. Riskten dolayı hata vermez |
 
 `bash`, `curl` ve `jq` gerekir. Adres `https` olmalıdır, çünkü gizli anahtar oraya gönderilir. Yalnızca yerel deneme için `CHANGEGUARD_ALLOW_HTTP=true` verilebilir.
 

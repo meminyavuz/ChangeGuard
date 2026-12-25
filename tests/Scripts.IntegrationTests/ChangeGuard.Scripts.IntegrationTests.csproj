@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <None Include="Dockerfile" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\scripts\changeguard.sh" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\scripts\changeguard.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

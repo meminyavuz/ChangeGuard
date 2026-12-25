@@ -3,8 +3,12 @@
 #
 #   changeguard.sh sync [file]               sends the assets in the file (changeguard.json) to the catalog
 #   changeguard.sh check <change request id> succeeds only when the change request is approved
+#   changeguard.sh comment <database> [file...]
+#       reads the changed SQL files of a pull request and writes on it what they affect. Needs changeguard.jq
+#       next to this file, and GITHUB_TOKEN. Fails only when it could not find that out, not because of the risk.
 #
 # Settings: CHANGEGUARD_URL, CHANGEGUARD_CLIENT_ID and CHANGEGUARD_CLIENT_SECRET.
+# CHANGEGUARD_SHOW_NAMES=true writes the names of the affected assets also in a public repository.
 # CHANGEGUARD_ALLOW_HTTP=true allows an address without encryption. Only for a local test.
 set -euo pipefail
 
@@ -100,8 +104,107 @@ check() {
   echo "ChangeGuard: the change request is approved."
 }
 
+# Like call, but asks GitHub. "call" sees these variables instead of the global ones.
+github() {
+  local CHANGEGUARD_URL=${GITHUB_API_URL:-https://api.github.com} TOKEN=$GITHUB_TOKEN
+  call "$@"
+}
+
+sql() {
+  jq -L "$(dirname "${BASH_SOURCE[0]}")" "$@"
+}
+
+ask() {
+  call POST /api/impact-checks --data-binary @- < <(sql -c --arg database "$1" 'include "changeguard"; question($database)' <<<"$FOUND")
+  [[ $STATUS == 200 ]] || fail "Could not check the impact ($STATUS). $(reason)"
+  jq -e '.impact and .tables' <<<"$BODY" >/dev/null 2>&1 || fail "Could not check the impact: the answer is not readable."
+}
+
+# Reads the files into FOUND.
+read_files() {
+  local file found all=
+  for file in "$@"; do
+    [[ -f $file ]] || fail "The file $file does not exist."
+    if ! tr -d '\0' <"$file" | cmp --silent - "$file"; then
+      # UTF-16 and other files that are not plain text.
+      found=$(jq -nc --arg file "$file" '[{unread: {file: $file, text: "(UTF-8 değil)"}}]')
+    else
+      found=$(sql -Rsc --arg file "$file" 'include "changeguard"; read_sql($file)' "$file") || fail "Could not read $file."
+    fi
+    all+=$found$'\n'
+  done
+  FOUND=$(sql -sc 'include "changeguard"; combine' <<<"$all") || fail "Could not read the files."
+}
+
+# Sets COMMENT to the id of the comment that this script wrote earlier, if there is one.
+find_comment() {
+  local path=$1 marker=$2 page=1
+  COMMENT=
+  while [[ -z $COMMENT ]]; do
+    github GET "$path?per_page=100&page=$page"
+    [[ $STATUS == 200 ]] || fail "Could not read the comments of the pull request ($STATUS)."
+    # Anybody can write the marker, but only the workflow writes as this user.
+    COMMENT=$(jq -r --arg marker "$marker" \
+      '[.[] | select(.user.login == "github-actions[bot]" and (.body // "" | startswith($marker))).id][0] // empty' <<<"$BODY")
+    [[ $(jq length <<<"$BODY") == 100 ]] || break
+    page=$((page + 1))
+  done
+}
+
+comment() {
+  local database=$1 check=null event names marker text repository
+  shift
+  [[ -n $database ]] || fail "The name of the database is missing."
+  [[ -n ${GITHUB_TOKEN:-} ]] || fail "The setting GITHUB_TOKEN is missing."
+  event=$(jq -ec '{number: .pull_request.number, commit: .pull_request.head.sha, repository: .repository.full_name,
+    isPrivate: (.repository.private == true)} | select(.number and .commit and .repository)' \
+    "${GITHUB_EVENT_PATH:-/dev/null}" 2>/dev/null) || fail "This only works in a workflow for pull requests."
+  names=$(jq --arg show "${CHANGEGUARD_SHOW_NAMES:-}" '.isPrivate or $show == "true"' <<<"$event")
+
+  read_files "$@"
+  if jq -e '.changes != []' <<<"$FOUND" >/dev/null; then
+    sign_in
+    ask "$database"
+    check=$BODY
+    # What these files create themselves is not in the catalog yet. That is no reason for a warning.
+    text=$(sql -c --slurpfile check <(printf %s "$check") \
+      'include "changeguard"; without_new($check[0])' <<<"$FOUND") || fail "Could not read the answer."
+    if [[ $text != "$FOUND" ]]; then
+      FOUND=$text
+      check=null
+      if jq -e '.changes != []' <<<"$FOUND" >/dev/null; then
+        ask "$database"
+        check=$BODY
+      fi
+    fi
+  fi
+
+  marker="<!-- changeguard:$(jq -rn --arg database "$database" '$database | @base64') -->"
+  text=$(sql -r --slurpfile check <(printf %s "$check") --arg database "$database" --argjson event "$event" \
+    --argjson names "$names" --arg url "${CHANGEGUARD_URL:-}" 'include "changeguard";
+      comment($check[0]; $database; $event.commit; $names; $url | rtrimstr("/"))' <<<"$FOUND") ||
+    fail "Could not write the comment."
+
+  repository=/repos/$(jq -r .repository <<<"$event")
+  find_comment "$repository/issues/$(jq -r .number <<<"$event")/comments" "$marker"
+  if [[ -n $COMMENT ]]; then
+    github PATCH "$repository/issues/comments/$COMMENT" --data-binary @- \
+      < <(jq -Rs --arg marker "$marker" '{body: ($marker + "\n" + .)}' <<<"$text")
+  elif jq -e '.changes != [] or .unread != []' <<<"$FOUND" >/dev/null; then
+    github POST "$repository/issues/$(jq -r .number <<<"$event")/comments" --data-binary @- \
+      < <(jq -Rs --arg marker "$marker" '{body: ($marker + "\n" + .)}' <<<"$text")
+  else
+    echo "ChangeGuard: no table or column is deleted or changed."
+    return
+  fi
+  [[ $STATUS == 20[01] ]] || fail "Could not write the comment ($STATUS). $(jq -r '.message // empty' <<<"$BODY" 2>/dev/null)"
+  echo "ChangeGuard: the comment on the pull request is up to date."
+}
+
 case "${1:-}:$#" in
   sync:1 | sync:2) sync "${2:-changeguard.json}" ;;
   check:2) check "$2" ;;
-  *) fail "Usage: changeguard.sh sync [file] | changeguard.sh check <change request id>" ;;
+  comment:1) fail "Usage: changeguard.sh comment <database> [file...]" ;;
+  comment:*) comment "${@:2}" ;;
+  *) fail "Usage: changeguard.sh sync [file] | check <change request id> | comment <database> [file...]" ;;
 esac
